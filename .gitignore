@@ -1,0 +1,35 @@
+# Local research archives and generated publications
+/runs/
+/output/
+/.work-in-progress/
+
+# Python environments and caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Local credentials, request bodies and temporary logs
+.env
+.env.*
+!.env.example
+*.local
+*.dpapi
+*.dpapi.*
+credentials*.json
+body.json
+*.log
+*.pem
+*.key
+!tests/fixtures/localhost-test-cert.pem
+!tests/fixtures/localhost-test-key.pem
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

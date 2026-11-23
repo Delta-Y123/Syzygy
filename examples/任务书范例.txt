@@ -1,0 +1,23 @@
+# The odd cohomology of \(\bar{\mathcal{M}}_{g,n}\): known results and the problem for degree 15**
+
+## 1. Setup**  *(右侧标注：definitions explicit)*
+    \(\bar{\mathcal{M}}_{g,n}\) · motives · Tate motive · cusp form motives · Gysin · Specht ...
+	//把后面所需要用的所有概念，记号等，在这里设定好，少用自然语言。//
+
+## 2. Known results** *(右侧标注：known results, cited)*
+    \(k\) = 1,3,5 [AC98] · 7,9 [BFP22] · 11 [CLP23] · 13 [CLPW] · b nonvanishing [CLP23] ...
+	//把所有文献中需要用的重要结果，写成定理的样子。//
+
+## 3. Summary** *(右侧标注：one precise target)*
+    表格内容：
+    | \(k\) | 1,3,5 | 7,9 | 11 | 13 | 15 |
+    | :--- | :--- | :--- | :--- | :--- | :--- |
+    | status | = 0 | = 0 | computed | computed | partial |
+## 4. The problem** *(右侧标注：graded: (A) then (B))*
+    Determine \(H^{15}(\bar{\mathcal{M}}_{g,n})\) as an \(\mathfrak{S}_n\)-equivariant motive.
+    (A) the nonvanishing locus
+    (B) an explicit decomposition
+	写出明确的问题和终止条件
+
+## References**
+    [AC98] [BFP22] [CLP23] [CLPW] ...
