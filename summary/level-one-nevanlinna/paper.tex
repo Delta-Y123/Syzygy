@@ -1,0 +1,481 @@
+\documentclass{article}
+\usepackage[UTF8]{ctex} 
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{tikz}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usetikzlibrary{arrows.meta, intersections}
+\graphicspath{{./}}
+\geometry{a4paper, margin=1in}
+\usepackage[colorlinks,linkcolor=blue,urlcolor=blue]{hyperref} 
+\title{光滑十二次平面曲线的一级截断第二主定理：在用户前提 H-4 下改进至常数 41}
+\author{}
+\date{}
+
+\newtheorem{definition}{定义}
+\newtheorem{lemma}{引理}
+\newtheorem{example}{例}
+\newtheorem{theorem}{定理}
+\newtheorem{corollary}{推论}
+\newtheorem{remark}{注}
+\newtheorem{proposition}{命题}
+\newtheorem{exercise}{习题}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\B}{\mathcal{B}}
+\newcommand{\Leb}{\mathcal{L}}
+\newcommand{\abs}[1]{\left|#1\right|}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\inner}[2]{\left\langle #1, #2 \right\rangle}
+\newcommand{\diff}{\,\mathrm{d}}
+
+\DeclareMathOperator{\Head}{Head}
+\DeclareMathOperator{\Tail}{Tail}
+\DeclareMathOperator{\Sop}{S}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+	language=Python,
+	backgroundcolor=\color{backcolour},
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{magenta},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,
+	breaklines=true,
+	captionpos=b,
+	keepspaces=true,
+	numbers=left,
+	numbersep=5pt,
+	showspaces=false,
+	showstringspaces=false,
+	showtabs=false,
+	frame=single,
+	framesep=5pt,
+	rulecolor=\color{black},
+	tabsize=2
+}
+\lstset{style=mystyle}
+
+\setcounter{tocdepth}{2}
+
+% Agent typography defaults for Unicode math in prose.
+\IfFontExistsTF{Libertinus Serif}{\setmainfont{Libertinus Serif}}{
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+}
+\setlength{\emergencystretch}{3em}
+\setcounter{secnumdepth}{2}
+\begin{document}
+\maketitle
+\begin{abstract}
+% agent-object: front.abstract
+在用户给定前提 H-4 下，本文合并对数二射流高扭转因子、全接触阶 Jensen 计数、低扭转消失及限制截面，证明存在光滑十二次平面曲线参数空间的一个非空 Zariski 开集 U，使得对每条 C∈U 和每条 Zariski 稠密整曲线 f，均有 T\_f(r)≤41N\_f\textasciicircum{}\{[1]\}(r,C)+o(T\_f(r))，在有限 Lebesgue 测度的半径例外集之外成立，且不限制交点的接触阶。常数 41 严格小于题给基线 C\_\{12\}；归一化系数 1/41 与猜想系数 9 的差为 368/41。H-4 的两条文献结论仅作为用户前提使用，不由本稿独立证明。一般光滑射影 SNC 对的 K\_X+D 一级截断猜想仍未解决。
+
+% agent-object: front.keywords
+\noindent\textbf{关键词：}一级截断第二主定理、对数二射流、光滑十二次曲线、Nevanlinna 理论、Semple 塔、Zariski 开集
+% agent-object: none
+\end{abstract}
+\tableofcontents
+% agent-object: none
+\section{引言}\label{sec:S1}
+% agent-object: S1.B1
+本文研究光滑十二次平面曲线的一级截断第二主定理。固定光滑复射影簇情形下的 Vojta 广义 \(abc\) 猜想预测，对约化简单正规交叉除子 \(D\) 与丰沛除子 \(A\)，应有截断第二主定理型不等式。本文只处理平面单分支情形：\(X=\mathbb P^2\)，\(C=C_{12}\subset\mathbb P^2\) 为光滑十二次曲线，\(f:\mathbb C\to\mathbb P^2\) 为 Zariski 稠密整曲线。记 \(T_f(r)\) 为 \(f\) 关于 \(\mathcal O_{\mathbb P^2}(1)\) 的特征函数，\(N_f^{[1]}(r,C)\) 为 \(f\) 与 \(C\) 的一级截断计数函数；后者在每个源点至多计一次，不论接触阶多高或同时遇到多少分支。
+
+% agent-object: S1.B2
+题给基线来自一般光滑 \(d\ge12\) 次平面曲线的已有显式估计。对 \(d=12\)，按 \(T_f\le C N_f^{[1]}+o(T_f)\) 的归一化，基线常数为
+
+% agent-object: S1.B3
+\[C_{12}=\frac{30}{173-\sqrt{29809}}=\frac{173+\sqrt{29809}}{4}.\]
+% agent-object: S1.B4
+其互反归一化系数为
+
+% agent-object: S1.B5
+\[\alpha_{12}=\frac{1}{C_{12}}=\frac{173-\sqrt{29809}}{30}.\]
+% agent-object: S1.B6
+平面情形的猜想参照系数是 \(9\)：在 \(T_f\le C N_f^{[1]}+o(T_f)\) 的写法中对应 \(C=1/9\)，在 \(N_f^{[1]}\ge \alpha T_f+o(T_f)\) 的写法中对应 \(\alpha=9\)。题给基线与猜想系数 \(9\) 的归一化差距为 \((97+\sqrt{29809})/30\)。本文将在下述用户给定前提下把系数由 \(C_{12}\) 改进到 \(41\)，等价地由 \(\alpha_{12}\) 改进到 \(1/41\)；新的归一化差距为 \(368/41\)。
+
+% agent-object: S1.B7
+本文以下使用用户给定前提 H-4。该前提包含两条结论，均按用户提供的形式引用，不作为本稿已经证明的定理，也不冒充为已独立核验的文献结论。其一，对一般光滑十二次平面曲线 \(C\)，有
+
+% agent-object: S1.B8
+\[H^0\bigl(\mathbb P^2,E_{2,6}\Omega^1_{\mathbb P^2}(\log C)\otimes\mathcal O(-3)\bigr)=0,\]
+% agent-object: S1.B9
+并适用于相应的非空 Zariski 参数开集。其二，对任意光滑十二次曲线 \(C\)，若 \(f\) 为 Zariski 稠密整曲线且其一阶对数提升 \(f_1\) 代数退化，则
+
+% agent-object: S1.B10
+\[9T_f(r)\le N_f^{[1]}(r,C)+o(T_f(r))\quad\|,\]
+% agent-object: S1.B11
+在有限 Lebesgue 测度的半径例外集之外成立。本文所有依赖 H-4 的结论都保留上述适用条件；H-4 中的第二条用于一阶提升退化分支，第一条用于排除低扭转高比值情形。本文不声称独立重建 H-4 的根式基线推导，也不把 H-4 的两条结论改写成无条件定理。
+
+% agent-object: S1.B12
+\begin{theorem}\label{stmt:MainTheorem}
+假设用户给定前提 H-4 成立。则存在光滑十二次平面曲线参数空间中的一个非空 Zariski 开集 \(U\)，使得对每条 \(C\in U\) 和每条 Zariski 稠密整曲线 \(f:\mathbb C\to\mathbb P^2\)，均有
+
+\[T_f(r)\le 41\,N_f^{[1]}(r,C)+o(T_f(r))\quad\|,\]
+在有限 Lebesgue 测度的半径例外集之外成立。这里不限制 \(f\) 与 \(C\) 的接触阶；例外集可以依赖 \(C\) 与 \(f\)，但仍为有限 Lebesgue 测度。常数 \(41\) 不依赖 \(C\) 与 \(f\)，并严格小于题给基线 \(C_{12}\)；归一化后 \(1/41\) 严格大于 \(\alpha_{12}\)。与猜想系数 \(9\) 的归一化差距为 \(368/41\)。
+
+\end{theorem}
+% agent-object: S1.B13
+本文的组织如下。第~\ref{sec:S2}~节 列出前提、符号和基线比较；第~\ref{sec:S3}~节 在与整曲线无关的非空 Zariski 开集及有限满射 étale 覆盖上选取高扭转相对素除子 \(Z\)，记录其纤维类 \(a_1u_1+du_2-tH\) 及参数范围；第~\ref{sec:S4}~节 建立全接触阶的 Jensen 极点估计并汇总高扭转分支；第~\ref{sec:S5}~节 使用 H-4 的第一条排除低扭转高比值情形，并在剩余范围构造 \(Z\) 上的非零限制截面；第~\ref{sec:S6}~节 按一阶提升退化、一阶提升稠密且 \(t\ge4\)、第二提升不落入 \(Z\)、第二提升落入 \(Z\) 且 \(t\le3\) 四类合并分支，完成常数 \(41\) 的统一估计。上述证明对每个固定参数 \(C\) 和每条整曲线 \(f\) 合并有限个半径例外集，不对参数或曲线取可数并集。
+
+% agent-object: S1.B14
+需要强调本文结论的边界。这里解决的是单条光滑十二次平面曲线、在用户前提 H-4 下的平面一级截断改进，并未解决一般光滑射影簇 \((X,D)\) 上 \(K_X+D\) 的一级截断猜想。向一般简单正规交叉对推广时，局部对数导数在同时遇到多个分支时仍只产生简单极点，权重计数可合并，但构造足够负扭转且对每条 Zariski 稠密整曲线有效的整体截面、处理退化提升，仍是未解决的环节。本文的方法和结论不借助代数环面结果向任意射影对转移，也不把两分支或多除子估计直接当作单分支十二次情形的无条件替代。
+
+% agent-object: none
+\section{前提、符号与基线}\label{sec:S2}
+% agent-object: S2.B1
+本节固定符号，列出用户给定前提 H-4，并比较题给基线与本文目标常数。H-4 仅作为用户前提使用，不是本稿证明的定理，也不表示已独立核验其文献来源。
+
+% agent-object: S2.B2
+\begin{definition}
+设 \(X\) 为光滑复射影簇，\(L\) 为带光滑度量的线丛。对整曲线 \(f\) 与 \(r\ge1\)，定义 \(T_{L,f}(r)=\int_1^r\frac{dt}{t}\int_{|z|\le t}f^*c_1(L,h)\)。
+
+换光滑度量只改变 \(O(1)\) 项。对约化除子 \(D\)，令 \(n_f^{[1]}(t,D)\) 为 \(|z|\le t\) 内 \(f^*D\) 支撑的点数；即使高阶相切或同时遇到多个分支，每个源点只计一次。定义 \(N_f^{[1]}(r,D)=\int_1^r n_f^{[1]}(t,D)\,\frac{dt}{t}\)。
+
+本文取 \(X=\mathbb P^2\)、\(D=C\) 为光滑十二次曲线、\(L=\mathcal O(1)\)，记 \(T_f=T_{\mathcal O(1),f}\)。所有半径例外集均指某个有限 Lebesgue 测度集合的补集；\(o(T_f)\) 项与例外集可依赖 \(C\) 和 \(f\)。
+
+\end{definition}
+% agent-object: S2.B3
+\begin{definition}
+对 \((\mathbb P^2,C)\) 的对数 Semple 塔，记 \(X_1=\mathbb P(T_{\mathbb P^2}(-\log C))\)，\(X_2=\mathbb P(V_1)\) 为前两层，采用直线约定。令 \(u_i=c_1(\mathcal O_{X_i}(1))\)，\(H\) 为 \(\mathcal O_{\mathbb P^2}(1)\) 的拉回类。第二层竖直除子记为 \(\Gamma_2\)，其类为
+
+\[[\Gamma _2]=u_2-u_1.\]
+整曲线 \(f:\mathbb C\to\mathbb P^2\) 的第一、第二对数提升分别记为 \(f_1:\mathbb C\to X_1\) 与 \(f_2:\mathbb C\to X_2\)。称 \(f_1\) 代数退化，是指 \(f_1(\mathbb C)\) 在 \(X_1\) 中不 Zariski 稠密。
+
+\end{definition}
+% agent-object: S2.B4
+\begin{remark}
+用户给定前提 H-4 包含以下两条。它们在本稿中只作为前提使用，不作为已经证明的定理，也不替代对其文献出处的独立核验。
+
+H-4.1。存在光滑十二次平面曲线参数空间的一个非空 Zariski 开集 \(U_v\)，使得对每条 \(C\in U_v\)，有
+
+\[H^0(\mathbb P^2,E_{2,6}\Omega^1_{\mathbb P^2}(\log C)\otimes\mathcal O(-3))=0.\]
+H-4.2。对任意光滑十二次平面曲线 \(C\)，若 \(f:\mathbb C\to\mathbb P^2\) 为 Zariski 稠密整曲线且 \(f_1\) 代数退化，则
+
+\[9T_f(r)\le N_f^{[1]}(r,C)+o(T_f(r))\]
+在有限 Lebesgue 测度的半径例外集之外成立。后文凡使用 H-4 的结论，均保留上述适用条件，并在取开集时与 \(U_v\) 及因子选取开集取交。
+
+\end{remark}
+% agent-object: S2.B5
+\begin{remark}
+题给基线常数与本文目标常数如下。题给 HHMX26 型估计写作 \(T_f(r)\le C_{12}N_f^{[1]}(r,C)+o(T_f(r))\)，其中 \(C_{12}=(173+\sqrt{29809})/4\)。其互反归一化系数为 \(\alpha_{12}=1/C_{12}=4/(173+\sqrt{29809})=(173-\sqrt{29809})/30\)。
+
+直接计算给出 \(C_{12}>41\) 与 \(\alpha_{12}<1/41\)。因此在 \(T_f\le C N_f^{[1]}+o(T_f)\) 的归一化下，本文的常数 \(41\) 严格改进 \(C_{12}\)；在 \(N_f^{[1]}\ge \alpha T_f+o(T_f)\) 的归一化下，系数由 \(\alpha_{12}\) 提高到 \(1/41\)。平面十二次情形的猜想系数为 \(9\)，即 \(9T_f\le N_f^{[1]}+o(T_f)\)；\(1/41\) 与 \(9\) 的差为 \(9-1/41=368/41\)。
+
+上述比较只使用题给基线的代数换算。本节不重建 \(C_{12}\) 在文献中的优化步骤；H-4 的两条输入也不由本稿证明。一般光滑射影 SNC 对的 \(K_X+D\) 一级截断猜想不在本节结论范围内。
+
+\end{remark}
+% agent-object: none
+\section{公共开集与高扭转相对素除子}\label{sec:S3}
+% agent-object: S3.B1
+\begin{definition}
+设 \(\mathcal S\) 为光滑十二次平面曲线参数空间中的非空仿射开集。令 \(X_0=\mathbb P^2\times\mathcal S\)，并令 \(D\) 为通用光滑十二次曲线。置 \(V=T_{X_0/\mathcal S}(-\log D)\)，按直线约定构造对数 Semple 塔的前两层 \(X_1=\mathbb P(V)\)、\(X_2=\mathbb P(V_1)\)，其中 \(V_1\) 为相对对数微分下第一层重言直线的逆像。记 \(L_i=\mathcal O_{X_i}(1)\)、\(u_i=c_1(L_i)\)，并令 \(H\) 为 \(\mathcal O_{\mathbb P^2}(1)\) 的拉回类；各层拉回不另记。第二层竖直除子记为 \(\Gamma_2=\mathbb P(T_{X_1/X_0})\)。
+
+\[0\to T_{X_1/X_0}\to V_1\to \mathcal O_{X_1}(-1)\to 0,\qquad [\Gamma_2]=u_2-u_1.\]
+\end{definition}
+% agent-object: S3.B2
+\begin{proposition}\label{stmt:RelativeDivisorExistence}
+存在非空 Zariski 开集 \(U_s\subset\mathcal S\) 及有限满射 étale 覆盖 \(\rho:U'\to U_s\)，并有相对素除子 \(\mathcal Z\subset X_2\times_{U_s}U'\)，使得每个纤维 \(Z_a\) 几何整并支配 \((X_1)_a\)。存在整数 \(a_1,d,t,m\) 满足 \(d\ge1\)、\(a_1\ge2d\)、\(m=a_1+d\)、\(t/m\ge1/8\)，且每个纤维的类为 \([Z_a]=a_1u_1+d u_2-tH\)。特别地 \(Z_a\neq\Gamma_2\)。这些整数与除子选取均不依赖任何整曲线 \(f\)。
+
+\end{proposition}
+% agent-object: S3.B3
+\begin{proof}[证明（命题~\ref{stmt:RelativeDivisorExistence}）]
+从与曲线无关的高扭转对数二射流截面出发。取固定权重 \(M\) 与扭转 \(M/8\)，存在非零截面
+
+\[\sigma\in H^0(X_2,L_2^M\otimes H^{-M/8}).\]
+在几何泛纤维上 \(\sigma_K\neq0\)，否则由上半连续性可缩小参数开集使其消失，与构造矛盾。必要时缩小 \(\mathcal S\)，把 \(\sigma\) 延拓为相对截面。
+
+在几何泛纤维上分解零因子 \((\sigma)=\sum_i e_iY_i\)，其中 \(Y_i\) 为素除子、\(e_i>0\)。每个 \(Y_i\) 的类写成
+
+\[[Y_i]=a_i u_1+b_i u_2-t_iH.\]
+若 \(Y_i\) 支配 \(X_1\) 且不同于 \(\Gamma_2\)，则 \(b_i\ge1\)：它在第二层投影的一般纤维上给出非空零维除子。限制到 \(\Gamma_2\) 的一般纤维时，第一重言类沿该纤维的次数为 \(1\)，第二重言类沿该纤维的次数为 \(-2\)；由于 \(Y_i\) 不包含该纤维，相交数必须非负，故得到 \(a_i-2b_i\ge0\)。若 \(Y_i\) 不支配 \(X_1\)，则它是 \(X_1\) 上一个素除子的全逆像，故 \(b_i=0\)。若其像不支配 \(\mathbb P^2\)，则 \(a_i=0\)、\(t_i<0\)。若其像支配 \(\mathbb P^2\)，则 \(a_i\ge1\)，且由十二次曲线的留数正合列
+
+\[0\to \mathcal O_{\mathbb P^2}(-12)\to \mathcal O_{\mathbb P^2}(-1)^{\oplus3}\to \Omega^1_{\mathbb P^2}(\log C)\to0,\]
+取 \(a_i\) 次对称幂并扭 \(\mathcal O(-t_i)\)。因 \(H^1(\mathbb P^2,\mathcal O(j))=0\) 对一切整数 \(j\) 成立，若 \(-t_i-a_i<0\)，则中项无全局截面，右项亦无全局截面；故存在非零截面迫使 \(t_i\le-a_i\)。
+
+令 \(e_i\) 为上述零因子中的重数。竖直除子 \(\Gamma_2\) 对 \((a_i+b_i)\) 与 \(t_i\) 两项的贡献均为零，故
+
+\[\sum_i e_i(a_i+b_i)=M,\qquad \sum_i e_i t_i=M/8.\]
+于是加权平均给出至少一个指标满足 \(t_i/(a_i+b_i)\ge1/8\)。由前述分类，\(b_i=0\) 时 \(t_i\le0\)，所以该指标必支配 \(X_1\) 且不等于 \(\Gamma_2\)。令 \(a_1=a_i\)、\(d=b_i\)、\(t=t_i\)、\(m=a_1+d\)，则 \(d\ge1\)、\(a_1\ge2d\)、\(t>0\) 且 \(t/m\ge1/8\)。又 \([\Gamma_2]=u_2-u_1\)，而 \([Z]=a_1u_1+du_2-tH\) 有 \(t>0\)，故 \(Z\neq\Gamma_2\)。
+
+最后作有限 étale 展开并下降到参数空间。所选素因子、其定义截面以及关系 \(\sigma=s_Zh\) 由有限多个代数系数确定，故在函数域的有限扩张上同时有定义。特征零下取本原元，清除首一最小多项式的分母并反演判别式，得到有限满射 étale 覆盖 \(U'\to U_s\)。缩小开集后可延拓定义截面、保持纤维几何整并保持线丛类不变。再由有限映射是闭映射，从底面删去坏闭集的像；所得 \(U_s\) 非空。整个选取只依赖参数与 \(\sigma\)，不依赖任何整曲线 \(f\)。上述构造满足命题全部要求。
+
+\end{proof}
+% agent-object: none
+\section{全接触阶评价与高扭转分支}\label{sec:S4}
+% agent-object: S4.B1
+本节先建立适用于任意接触阶的通用 Jensen 评价估计，再把它与 命题~\ref{stmt:RelativeDivisorExistence} 所选的高扭转相对素除子合并，得到第一对数提升 Zariski 稠密且 \(t\ge4\) 时的显式一级截断界。
+
+% agent-object: S4.B2
+\begin{lemma}\label{stmt:EvaluationLemma}
+设 \(a,b,s\) 为非负整数且 \(s>0\)。设 \(\sigma\) 是线丛 \(\mathcal O_{X_2}(a u_1+b u_2-sH)\) 在 \(X_2\) 上、或在包含 \(f_2(\mathbb C)\) 的闭子簇上的全局截面，并且 \(\sigma\) 沿 \(f_2\) 不恒为零。则
+
+\[sT_f(r)\le (a+b)N_f^{[1]}(r,C)+o(T_f(r))\quad\|.\]
+该估计不限制 \(f\) 与 \(C\) 的接触阶，每个源点只计一次；例外集为有限 Lebesgue 测度。
+
+\end{lemma}
+% agent-object: S4.B3
+\begin{proof}[证明（引理~\ref{stmt:EvaluationLemma}）]
+把 \(f'\) 与 \(f_1'\) 分别视为沿提升的对数导向量和相应重言直线的亚纯截面。若 \(z_0\) 处局部边界方程为 \(u=0\)，且
+
+\[u\circ f=(z-z_0)^k v(z),\qquad v(z_0)\ne0,\qquad k\ge1,\]
+则
+
+\[\frac{(u\circ f)'}{u\circ f}=\frac{k}{z-z_0}+\frac{v'}{v}.\]
+第一层边界是 \(C\) 的拉回，因此 \(f_1'\) 在第一层的对数切丛中也至多只有简单极点：其边界坐标仍是 \(u\circ f\)，其余局部坐标沿已延拓的 \(f_1\) 全纯。两个提升在局部可通过清除导向量的公共零极因子而延拓。边界外两个导向量均无极点，临界点也不额外产生极点。
+
+将 \(\sigma\) 与这两个重言向量分别作 \(a\) 次和 \(b\) 次配对，得到沿 \(f\) 的非零亚纯 \(\mathcal O(-s)\) 截面 \(S\)。由上面的局部计算，\(S\) 的极点除子逐点满足
+
+\[(S)_\infty\le (a+b)(f^*C)_{\mathrm{red}}.\]
+这个逐点上界与接触阶 \(k\) 无关。若 \(\sigma\) 只定义在包含 \(f_2\) 像的闭子簇上，配对仍可进行，因为 \(f_2\) 落在该子簇中，且限制线丛上的全局截面在紧子簇上范数有界，不需要把 \(\sigma\) 延拓到整个 \(X_2\)。
+
+对 \(S\) 应用 Jensen 公式，并丢弃符号有利的零点项，得到
+
+\[sT_f(r)\le N_{(S)_\infty}(r)+m(r,S)+O(1),\]
+其中 \(m(r,S)\) 是 \(\log^+\|S\|\) 的圆周平均。由 \((S)_\infty\) 的逐点上界，
+
+\[N_{(S)_\infty}(r)\le (a+b)N_f^{[1]}(r,C).\]
+下面估计 \(m(r,S)\)。在紧光滑射影对上取有限个局部对数坐标图，用有理函数的 \(d\log u\) 和 \(dv\) 表示对数余切标架，并在相对紧的小图上比较范数。对沿曲线取到的小图，所用有理函数的复合是亚纯函数；局部有界的坐标 \(v\) 的导数可用 \(v\cdot(v'/v)\) 估计，恒为零的坐标导数直接略去。标量对数导数引理因此给出导向量的圆周平均 \(\log^+\|\) 范数为
+
+\[O\bigl(\log^+T_f(r)+\log r\bigr)\quad\|.\]
+第一层所需的增长控制由一阶速度的极点界给出：对第一重言向量作同样的 Jensen 估计，有
+
+\[T_{u_1,f_1}(r)\le N_f^{[1]}(r,C)+O\bigl(\log^+T_f(r)+\log r\bigr)\quad\|.\]
+又因 \(C\) 的次数为 \(12\)，
+
+\[N_f^{[1]}(r,C)\le N_f(r,C)\le 12T_f(r)+O(1).\]
+取 \(k\) 充分大，使 \(u_1+kH\) 丰沛，于是第一提升相对于该丰沛类的特征函数为 \(O(T_f+\log r)\)。由此 \(S\) 的圆周平均满足
+
+\[m(r,S)=O\bigl(\log^+T_f(r)+\log r\bigr)\quad\|.\]
+Zariski 稠密性保证 \(f\) 的两个仿射坐标中至少有一个是非有理亚纯函数 \(g\)；否则 \(f\) 的像包含在一条有理参数化的代数曲线中。由 \(T_g\le T_f+O(1)\) 以及非有理亚纯函数的 \(T_g(r)/\log r\to\infty\)，得到 \(\log r=o(T_f)\)。后一标准增长事实也可由 \(T_g(e^x)\) 的凸性以及 \(T_g=O(\log r)\) 蕴含 \(g\) 为有理函数推出。因此上述误差确为 \(o(T_f)\)。
+
+计数积分从 \(1\) 起与通常 Jensen 计数只差一个固定常数。所有出现的半径例外集只有有限并，仍具有有限 Lebesgue 测度。合并以上不等式即得所述评价估计。
+
+\end{proof}
+% agent-object: S4.B4
+\begin{proposition}\label{stmt:HighTwistBound}
+将 命题~\ref{stmt:RelativeDivisorExistence} 中的开集进一步缩小后，存在非空 Zariski 开集 \(U_{\mathrm{ht}}\)，使得对每条 \(C\in U_{\mathrm{ht}}\) 以及每条满足 \(f_1\) 在 \(X_1\) 中 Zariski 稠密的整曲线 \(f:\mathbb C\to\mathbb P^2\)，若 命题~\ref{stmt:RelativeDivisorExistence} 中相对素除子 \(Z\) 的类为 \(a_1u_1+d u_2-tH\) 且 \(t\ge4\)，则
+
+\[T_f(r)\le 32N_f^{[1]}(r,C)+o(T_f(r))\quad\|.\]
+这里不限制接触阶，例外集为有限 Lebesgue 测度。
+
+\end{proposition}
+% agent-object: S4.B5
+\begin{proof}[证明（命题~\ref{stmt:HighTwistBound}）]
+固定 \(C\) 及 命题~\ref{stmt:RelativeDivisorExistence} 所选相对素除子 \(Z\)，记 \(m=a_1+d\)。该事实给出 \(d\ge1\)、\(a_1\ge2d\) 以及 \(t/m\ge1/8\)。以下分两种情形。
+
+第一种情形是提升 \(f_2\) 的像不落在除子 \(Z\) 中。此时 \(Z\) 的定义截面沿 \(f_2\) 不恒为零。把它代入 引理~\ref{stmt:EvaluationLemma}，取 \((a,b,s)=(a_1,d,t)\)，得到
+
+\[tT_f(r)\le mN_f^{[1]}(r,C)+o(T_f(r))\quad\|.\]
+因 \(t/m\ge1/8\)，有 \(m/t\le8\)，故
+
+\[T_f(r)\le 8N_f^{[1]}(r,C)+o(T_f(r))\quad\|,\]
+当然也满足常数 \(32\)。
+
+第二种情形是 \(f_2(\mathbb C)\subset Z\)。因为 \(f_1\) 在 \(X_1\) 中 Zariski 稠密，\(f_2\) 的像闭包投影到 \(X_1\) 稠密，故其维数至少为 \(3\)。又它包含在不可约三维除子 \(Z\) 中，所以 \(f_2\) 的像闭包恰为 \(Z\)。于是 \(f_2\) 在 \(Z\) 中 Zariski 稠密。
+
+下面构造在 \(Z\) 的泛点横截的、以 \(H^3\) 为底面扭曲的向量场。设 \(F\) 为 \(C\) 的十二次齐次方程，\(x\) 为射流中心的齐次代表，\(X(s)\) 为形式路径且 \(X(0)=x\)。取常系数交替双线性型 \(B_1,B_2\)，置
+
+\[A_x(X)=B_1(x,X)B_2(x,X).\]
+对常向量 \(v\)，令
+
+\[Q_{x,F}(X)=A_x(X)\sum_{j=0}^2 x_j\partial_j\partial_vF(X)/(12-1).\]
+第一类变形为
+
+\[\delta F=-Q_{x,F},\qquad \delta X(s)=A_x(X(s))v.\]
+Euler 恒等式给出 \(\sum_jx_j\partial_j\partial_vF(x)/(11)=\partial_vF(x)\)，故 \(\delta(F(X(s)))=0\bmod s^3\)。缩放齐次路径 \(X(s)\mapsto\lambda(s)X(s)\) 时，\(Q\) 乘以 \(\lambda(0)^3\)；而 \(A_x(X(s))=O(s^2)\)，射影化后的路径变分也乘以 \(\lambda(0)^3\)。因此该场以 \(H^3\) 为底面扭曲。
+
+第二类纯参数变形取
+
+\[\delta F=B_1(x,X)B_2(x,X)B_3(x,X)G(X),\qquad \delta X(s)=0,\]
+其中 \(B_3\) 是常系数交替型，\(G\) 是任意 \(9\) 次齐次式。沿路径有 \(G(X(s))=O(s^3)\)，故 \(\delta(F(X(s)))=0\bmod s^3\)，且这些场同样是 \(H^3\) 扭曲。
+
+在边界附近取仿射标架 \(\ell(X)=1\)，相对坐标 \(u=F(X)\)、\(w=M(X)/\ell(X)\)。第一类场满足
+
+\[\delta\log u=-c-12\ell(v)A_x(X(s)),\qquad \delta w=A_x(X(s))(M(v)-w\ell(v)),\]
+其中 \(c\) 来自参数代表的重新归一化。写 \(\xi=((\log u)',w')\)、\(\zeta=((\log u)'',w'')\)，则 \(\delta\xi=0\)，而 \(\delta\zeta\) 是 \(\xi\) 的二次式，系数在边界正则。在第一层方向图 \(\xi_1=1\)、\(q=\xi_2\) 中，第二层非竖直坐标 \(p=\zeta_2-q\zeta_1\) 的变分与 \(p\) 无关；在竖直图坐标 \(1/p\) 中变分为 \(-\delta p/p^2\)。因此这些场在第二层竖直除子 \(\Gamma_2\) 上无极点。第二类场只引起归一化常数，不改变一、二阶对数导数。
+
+在边界外的一个普通非竖直点，上述场张成整个切空间。纯参数场可实现任意参数分量；保持普通中心和一阶方向不变时，第一类场取 \(v\in\ker(dF)_x\) 且 \(v\) 在 \(\mathbb C^3/\mathbb Cx\) 中的像不平行于给定一阶方向，并取 \(B_i(x,X'(0))\ne0\)，即可产生非零的第二层纤维切向量。\(PGL_3\) 的基本场再给出任意中心与一阶方向分量。于是有限族场在非竖直点生成切空间。
+
+因为 \(Z\to X_1\) 泛有限，\(Z\) 的泛点处第二层投影的微分无竖直核。取一个不切于 \(Z\) 的纤维方向，上面的生成性给出至少一个场在 \(Z\) 的泛点横截。横截性是 Zariski 开条件；在 命题~\ref{stmt:RelativeDivisorExistence} 的有限 étale 覆盖上取交集并下降到底面，即得非空 Zariski 开集 \(U_{\mathrm{ht}}\)，且其选取不依赖整曲线。
+
+现在取一个在 \(Z\) 的泛点横截的 \(H^3\) 扭曲向量场 \(V\)。设 \(s_Z\) 为 \(Z\) 的定义截面，则
+
+\[\tau=d s_Z(V)|_Z\]
+是 \(Z\) 上、线丛 \(L_2^m\otimes H^{-t+3}\) 的全纯截面。沿 \(Z\) 换 \(s_Z\) 的局部标架时，额外微分项含 \(s_Z\)，在 \(Z\) 上为零，故 \(\tau\) 良定义。由于 \(V\) 在 \(Z\) 的泛点横截，\(\tau\) 在 \(Z\) 上不恒为零。又 \(f_2\) 在 \(Z\) 中 Zariski 稠密，所以 \(\tau\) 沿 \(f_2\) 不恒为零。
+
+把 \(\tau\) 视为 \(Z\) 上的全局截面，并应用 引理~\ref{stmt:EvaluationLemma} 于闭子簇 \(Z\)，取 \((a,b,s)=(a_1,d,t-3)\)。注意 \(t\ge4\)，故 \(t-3>0\)。得到
+
+\[(t-3)T_f(r)\le mN_f^{[1]}(r,C)+o(T_f(r))\quad\|.\]
+于是
+
+\[T_f(r)\le \frac{m}{t-3}N_f^{[1]}(r,C)+o(T_f(r))\quad\|.\]
+由 \(m\le8t\) 及 \(t\ge4\)，
+
+\[\frac{m}{t-3}\le \frac{8t}{t-3}\le 32.\]
+因此第二种情形也给出 \(T_f\le32N_f^{[1]}+o(T_f)\ \|\)。两种情形合并即得命题。
+
+最后说明例外集：第一种情形只调用一次 引理~\ref{stmt:EvaluationLemma}，第二种情形先取横截场（代数开条件，不涉及半径），再调用一次 引理~\ref{stmt:EvaluationLemma}。两者均只产生有限 Lebesgue 测度的半径例外集，且不限制接触阶。
+
+\end{proof}
+% agent-object: S4.B6
+\begin{remark}
+命题~\ref{stmt:HighTwistBound} 的常数 \(32\) 已严格小于题给基线 \(C_{12}\)。在 \(t\ge4\) 且第一对数提升 Zariski 稠密的范围内，它给出比 定理~\ref{stmt:MainTheorem} 所需更强的局部估计；剩余的低扭转分支 \(t\le3\) 将在 第~\ref{sec:S5}~节 中处理。本节没有处理第一对数提升代数退化的整曲线，该分支依赖用户前提 H-4.2，并在 第~\ref{sec:S6}~节 中合并。
+
+\end{remark}
+% agent-object: none
+\section{低扭转消失与限制截面}\label{sec:S5}
+% agent-object: S5.B1
+\subsection{5.1 最高 Wronskian 次数下界}
+% agent-object: S5.B2
+本节固定一条光滑十二次平面曲线 \(C\)，并沿用 第~\ref{sec:S3}~节 的记号：\(X_1,X_2\) 为 \((\mathbb P^2,C)\) 的对数 Semple 塔前两层，\(u_i\) 为第 \(i\) 层重言线丛对偶的第一陈类，\(H\) 为底面 \(\mathcal O_{\mathbb P^2}(1)\) 的拉回类，\(\Gamma_2\subset X_2\) 为第二层竖直除子。设 \(Z\subset X_2\) 是 命题~\ref{stmt:RelativeDivisorExistence} 所给相对素除子，其纤维类为 \([Z]=a_1u_1+du_2-tH\)，其中 \(d\ge1\)、\(a_1\ge2d\)。记 \(m=a_1+d\)。本节证明两个代数输入：最高 Wronskian 次数下界，以及在用户前提 H-4.1 下排除低扭转的高比值情形；然后构造 \(Z\) 上的非零限制截面。
+
+% agent-object: S5.B3
+最高 Wronskian 次数按如下方式理解。在第二层非竖直图上，若第一层对数速度为 \(A=(A_1,A_2)\)、第二层速度为 \(B=(B_1,B_2)\)，令 \(W=A_1B_2-A_2B_1\)。在 \(A_1\ne0\) 的图上取归一化坐标 \(w=W/A_1^3\)；在 \(A_2\ne0\) 的图上取 \(w=-W/A_2^3\)。一个不变对数二射流截面沿第二层纤维可写成关于 \(w\) 的多项式，其次数称为最高 Wronskian 次数。若该截面来自 \(\mathcal O(mu_2-tH)\) 的截面，则其最高 Wronskian 次数不超过 \(m\)。
+
+% agent-object: S5.B4
+\begin{lemma}\label{stmt:TopWronskianBound}
+存在光滑十二次平面曲线参数空间的一个非空 Zariski 开集 \(U_T\)，使得对每条 \(C\in U_T\) 以及每个非零截面 \(P\in H^0\bigl(\mathbb P^2,E_{2,M}\Omega^1_{\mathbb P^2}(\log C)\otimes\mathcal O(-t)\bigr)\)，其中 \(M\ge1\)、\(t\ge1\)，若 \(P\) 的最高 Wronskian 次数为 \(j\ge1\)，则 \(12j-M-t\ge11\)。
+
+\end{lemma}
+% agent-object: S5.B5
+\begin{proof}[证明（引理~\ref{stmt:TopWronskianBound}）]
+取 \(C\) 的十二次齐次方程 \(F\)，记 \(G_i=\partial_iF\)，\(J_F=(G_0,G_1,G_2)\)。在局部齐次代表 \(X\) 上令 \(\kappa=(\log F(X))'/12\)，\(A=X'-\kappa X\)，\(B=A'-\kappa A\)，\(W=A\times B\)，并令 \(Q_F(X,A)=\sum_{i,j}F_{ij}(X)A_iA_j\)。这些量在对数射流坐标中全纯；换代表 \(X\mapsto gX\) 时，\(A,B\) 乘 \(g\)，\(W\) 乘 \(g^2\)。由 Euler 恒等式有 \(G\cdot A=0\)。求导并用 \(\sum_iX_i\partial_iF=12F\) 的二阶形式，得到 \(G\cdot B=-Q_F\)，\(G\times W=-A\,Q_F\)。在 \(U_i=\{G_i\ne0\}\) 上置 \(T_i=W_i/G_i\)。这些 \(T_i\) 是局部权重 \(3\)、扭转 \(\mathcal O(-9)\) 的射流截面，并且具有相同且不消失的最高 Wronskian 符号。在 \(X_0=1\)、\(F\ne0\) 的图上，该最高符号的普通坐标系数为 \(1/(12F)\)；在边界图 \(F_{X_1}\ne0\) 中为 \(1/(12F_{X_1})\)，交换坐标得到另一边界图。因此权重 \(M\)、最高 Wronskian 次数 \(j\) 的分次层为 \(\operatorname{Sym}^{M-3j}\Omega^1_{\mathbb P^2}(\log C)\otimes\mathcal O(9j-t)\)。
+
+设 \(P\) 的最高符号为 \(h\)。在 \(0\le j\le M/3\) 的范围内，\(h\) 是 \(X,A\) 的多项式，并且若把 \(P\) 写成局部提升 \(hT_i^j\) 的粘合，则由 \(G\times W=-AQ_F\) 得 \(T_{i'}-T_i=-\frac{A_\ell Q_F}{G_iG_{i'}}\)。局部提升之差在下一分次层给出 Čech \(1\)-上闭链 \(-j\,hA_\ell Q_F/(G_iG_{i'})\)。因为 \(P\) 是全局截面，此上同调类为零。对下一分次层 \(\operatorname{Sym}^{M-3j+3}\Omega^1(\log C)\otimes\mathcal O(9(j-1)-t)\) 应用对称幂正合列的连接同态，将三个循环项相加并除以核生成元 \(G\cdot A\)，得到代表 \(-\frac{j\,h\,Q_F}{G_0G_1G_2}\)。记 \(\ell=9j-t-(M-3j)=12j-M-t\)。逐项看 \(A\) 系数，该代表的线丛次数为 \(\ell-23\)。对任意相应次数的齐次多项式 \(p\)，Čech 类 \(p/(G_0G_1G_2)\) 为零当且仅当 \(p\in J_F\)：清分母后，零类等价于存在 \(N\ge1\) 使 \((G_0G_1G_2)^{N-1}p\in(G_0^N,G_1^N,G_2^N)\)，而 \(G_0,G_1,G_2\) 是正则序列，逐次取理想商即得 \(J_F\)。因此得到必要条件 \(hQ_F\in J_F\cdot\mathbb C[X,A]\)。
+
+下面说明对 \(C\in U_T\)，映射 \(M_F: S_{10}\to (S/J_F)_{20}\)，\(h\mapsto h\,q_F\)，是同构，其中 \(S=\mathbb C[x,y,z]\)，\(q_F=Q_F(X,(1,1,1))\)。取 \(F_0=x^{12}+y^{12}+z^{12}\)。则 \(q_{F_0}=132(x^{10}+y^{10}+z^{10})\)，\(J_{F_0}=(x^{11},y^{11},z^{11})\)。此时 \(M_{F_0}\) 的核为 \(xyz\cdot S_7\)；余核可用次数 \(20\)、各指数不超过 \(9\) 的单项式表示，共 \(36\) 维，而像有 \(30\) 维。取形变 \(F=F_0+\varepsilon P\)。对核元素 \(h_0=xyz\,g\)，从 \(h_0q_F\) 减去 \(\sum_i11(h_0/x_i)\partial_iF\) 后常数项消失，故 \(M_F\) 从核到余核的一阶项为 \(g\mapsto gH_P\)，模 \((x^{10},y^{10},z^{10})\)；这里 \(H_P=xyz(q_P-11\sum_i\frac{\partial_iP}{x_i})\)。用取 \(x^9y^9z^9\) 系数的完美配对把余核识别为 \(S_7\) 的对偶，该一阶项对应对称型 \(B_P(g,g')=[x^9y^9z^9](gg'H_P)\)。
+
+取 \(P_0=(xyz)^4\)。直接求导得 \(H_{P_0}=32(xyz)^3R\)，\(R=-x^2y^2-y^2z^2-z^2x^2+xyz(x+y+z)\)。于是 \(B_{P_0}\) 的核由 \(gR\in(x^7,y^7,z^7)\) 给出。检查 \(gR\) 中次数 \(11\)、各指数不超过 \(6\) 的项，得到该核恰为六维，以 \(p_x=x^7\)，\(p_y=y^7\)，\(p_z=z^7\)，\(a=g_{xy}\)，\(b=g_{yz}\)，\(c=g_{zx}\) 为基，其中 \(g_{xy}=3(x^6y-xy^6)+(x^5y^2-x^2y^5)+(x^4y^2-x^2y^4)z+(x^5y-xy^5)z\)，另外两个由循环置换得到。置 \(P_1=P_x+P_y+P_z\)，其中 \(P_z=x^2y^2z^8\)，\(P_x,P_y\) 为其循环置换。对 \(P_z\)，\(B_{P_z}(g,g')\) 等于 \(gg'\) 在指数 \((8,6,0),(6,8,0),(6,6,2),(7,7,0),(7,6,1),(6,7,1)\) 处的系数分别乘以 \(-20,-20,-32,8,32,32\) 后之和。在六维核基上，\(B_{P_1}\) 的纯幂块为 \(8(J-I)\)，边块为 \(832J-1264I\)，混合块为 \(60K\)，其中 \(J\) 为全 \(1\) 矩阵，\(K\) 的三行分别为 \((1,0,-1)\)、\((-1,1,0)\)、\((0,-1,1)\)。两个常向量方向互不耦合，对角值分别为 \(16\) 和 \(1232\)。在两个坐标和为零的平面上，纯幂块为 \(-8I\)，边块为 \(-1264I\)，且 \(KK^t=K^tK=3I\)；消去纯幂块后边块变为 \((-1264+3\cdot60^2/8)I=86I\)，故此限制非退化。因此 \(B_{P_1}\) 在六维核上非退化。取 \(P=P_0+\delta P_1\)，一般 \(\delta\) 时 \(B_P\) 非退化：将 \(S_7\) 分解为 \(B_{P_0}\) 的核与任意补空间，补空间块在 \(\delta=0\) 时可逆，核上的 Schur 补的一次项正是 \(\delta B_{P_1}|_{\ker}\)。固定这样的 \(\delta\)，再在 \(\varepsilon\) 方向对 \(M_{F_0+\varepsilon P}\) 用同一分块论证：核到余核的一阶项 \(B_P\) 可逆，故一般 \(\varepsilon\) 下 \(M_F\) 可逆。满秩是 Zariski 开条件，且不依赖 \(F\) 的标量代表，故得到非空开集 \(U_T\)。
+
+现在固定 \(C\in U_T\)。由 \(M_F\) 可逆，若 \(0\le\ell\le10\) 且 \(h\ne0\) 满足 \(hQ_F\in J_F\)，则乘以 \(x^{10-\ell}\) 归约到次数 \(10\)：由 \((x^{10-\ell}h)Q_F\in J_F\) 和 \(M_F\) 的单射性得 \(x^{10-\ell}h=0\)，矛盾。因此 \(0\le\ell\le10\) 不可能。又由分次层的截面存在性，\(\ell<0\) 也不可能。于是 \(\ell=12j-M-t\ge11\)。证毕。
+
+\end{proof}
+% agent-object: S5.B6
+\subsection{5.2 低扭转比}
+% agent-object: S5.B7
+本小节使用用户给定前提 H-4.1。该前提陈述如下：对一般光滑十二次平面曲线，有
+
+% agent-object: S5.B8
+\[H^0\bigl(\mathbb P^2,E_{2,6}\Omega^1_{\mathbb P^2}(\log C)\otimes\mathcal O(-3)\bigr)=0,\]
+% agent-object: S5.B9
+并且这一消没在一个非空 Zariski 开集 \(U_{H\text{-}4.1}\) 上成立。
+
+% agent-object: S5.B10
+这是用户给定的外部前提，不是本稿证明的定理；下面的结论均须保留 \(C\in U_{H\text{-}4.1}\) 这一条件。
+
+% agent-object: S5.B11
+\begin{proposition}\label{stmt:LowTwistRatio}
+设 \(C\in U_T\cap U_{H\text{-}4.1}\)，\(Z\) 如本节开头所述，且 \(f_1\) 在 \(X_1\) 中 Zariski 稠密。在用户前提 H-4.1 下，若 \(t\le3\)，则 \(\frac{t}{m}\le\frac37\)。
+
+\end{proposition}
+% agent-object: S5.B12
+\begin{proof}[证明（命题~\ref{stmt:LowTwistRatio}）]
+反设 \(t\le3\) 且 \(t/m>3/7\)。由 \(a_1\ge2d\) 得 \(m=a_1+d\ge3d\)。又 \(t\le3\) 且 \(t/m>3/7\) 给出 \(m<7t/3\le7\)，故 \(d\le2\)。将 \(Z\) 的定义截面乘以 \(\Gamma_2\) 的定义截面的 \(a_1\) 次幂，得到 \(\mathcal O(mu_2-tH)\) 的非零截面；在一般第二层纤维的非竖直图上，它是关于归一化 Wronskian 坐标的次数恰为 \(m-a_1=d\) 的多项式。因此在 引理~\ref{stmt:TopWronskianBound} 中可取 \(M=m\)、\(j=d\ge1\)，得到 \(12d-m-t\ge11\)。
+
+若 \(d=1\)，则 \(12-m-t\ge11\)，即 \(m+t\le1\)，与 \(t\ge1\)、\(m\ge3d=3\) 矛盾。若 \(d=2\)，则 \(m\ge6\)。由 \(m<7t/3\) 且 \(t\le3\) 得 \(m<7\)，故 \(m=6\)，并且必须有 \(t=3\)。于是 \(a_1=m-d=4\)。此时 \(Z+4\Gamma_2=4u_1+2u_2-3H+4(u_2-u_1)=6u_2-3H\)。相应的规范截面给出 \(0\ne \sigma\in H^0\bigl(\mathbb P^2,E_{2,6}\Omega^1_{\mathbb P^2}(\log C)\otimes\mathcal O(-3)\bigr)\)，与 H-4.1 在 \(U_{H\text{-}4.1}\) 上的消没矛盾。故 \(t\le3\) 时只能有 \(t/m\le3/7\)。证毕。
+
+\end{proof}
+% agent-object: S5.B13
+\subsection{5.3 \(Z\) 上的限制截面}
+% agent-object: S5.B14
+\begin{theorem}\label{stmt:RestrictedSection}
+设 \(C\) 为任意光滑十二次平面曲线，\(Z\subset X_2\) 为支配 \(X_1\) 的素除子，其类为 \([Z]=a_1u_1+du_2-tH\)，其中 \(d\ge1\)、\(a_1\ge2d\)。记 \(m=a_1+d\)，并假设 \(0<\frac{t}{m}\le\frac37\)。则存在整数 \(N_0\)，使得对所有 \(n\ge N_0\)，\(H^0\bigl(Z,\mathcal O_Z(82n\,u_1+41n\,u_2-3n\,H)\bigr)\ne0\)。此外，若 \(f_1\) 在 \(X_1\) 中 Zariski 稠密且 \(f_2(\mathbb C)\subset Z\)，则任一非零截面 \(\sigma\in H^0\bigl(Z,\mathcal O_Z(82n\,u_1+41n\,u_2-3n\,H)\bigr)\) 沿 \(f_2\) 不恒为零。
+
+\end{theorem}
+% agent-object: S5.B15
+\begin{proof}[证明（定理~\ref{stmt:RestrictedSection}）]
+记 \(E=\Omega^1_{\mathbb P^2}(\log C)\)、\(X_1=\mathbb P(E^*)\)、\(X_2=\mathbb P(V_1)\)，均取直线约定。以下不要求 \(Z\) 光滑或 \(p|_Z\) 处处有限。令 \(B=41n\)、\(s=3n\)，并置 \(L=\mathcal O_{X_2}(2Bu+Bv-sH)\)，\(D=82u+41v-3H\)。则 \(L=\mathcal O_{X_2}(nD)\)。重言正合列为 \(0\to\mathcal O(2u-9H)\to V_1\to\mathcal O(-u)\to0\)。对 \(n\) 充分大，\(L\) 与 \(L(-Z)\) 在 \(p\) 的纤维上分别有次数 \(B\) 和 \(B-d\)，二者均非负，故高阶直像消失。由对偶重言正合列的对称幂，\(p_*L\) 的过滤分次为 \(\mathcal O(3j\,u+(9(B-j)-s)H)\)，\(0\le j\le B\)，而 \(p_*L(-Z)\) 的分次为 \(\mathcal O((2d-a_1+3j)u+(9(B-d-j)-s+t)H)\)，\(0\le j\le B-d\)。
+
+回忆 \(c_1(E)=9H\)、\(c_2(E)=111H^2\)。在 \(X_1\) 上，若 \(H^0(X_1,\mathcal O(eu+kH))\ne0\)，则 \(k\ge e\)：支配底面的每个素分量 \(b'u_1+c'H\) 满足 \(c'\ge b'\ge1\)，其余素分量是底面曲线的全逆像并只贡献正倍数的 \(H\)。用射影丛公式和 Serre 对偶，对 \(e\ge0\)，\(H^2(X_1,\mathcal O(eu+hH))\) 的对偶是 \(H^0(\mathbb P^2,\operatorname{Sym}^eE^*\otimes\mathcal O(-h-3))\)。因 \(\det E=\mathcal O(9)\)，有 \(E^*=E\otimes\mathcal O(-9)\)，故上述对偶群在 \(h+10e>-3\) 时为零。对两个过滤，\(h+10e\) 分别等于 \(9B-s+21j\)，\(9B-s+11d-10a_1+t+21j\)，都是 \((9B-s)+21j\) 加一个与 \(n,j\) 无关的常数。因 \(B=41n\)，当 \(n\) 充分大时这些量一致大于 \(-3\)。\(e=-1\) 时 \(\pi\) 的两个直像均为零；\(e\le-2\) 只可能出现在第二个过滤中，而且这样的 \(j\) 属于一个与 \(n\) 无关的有限集合。此时唯一可能贡献 \(H^2\) 的是 \(H^1(\mathbb P^2,\operatorname{Sym}^{-e-2}E^*\otimes\mathcal O(h-9))\)，而 \(h\to+\infty\)，由 Serre 消失为零。于是 \(H^2(X_2,L)=H^2(X_2,L(-Z))=0\)。同理，\(H^3(X_2,L(-Z))=0\) 与 \(H^4(X_2,L(-Z))=0\)；其中 \(e\ge0\) 的分次归结为平面上的高阶上同调，\(e=-1\) 的分次无直像，\(e\le-2\) 的有限个分次归结为固定向量丛扭高次后的上同调并由 Serre 消失。由限制正合列 \(0\to L(-Z)\to L\to L|_Z\to0\) 的长正合列得到 \(H^2(Z,L|_Z)=0\)。因而 \(h^0(Z,L|_Z)\ge\chi(Z,L|_Z)\)。
+
+下面计算 \(\chi(Z,L|_Z)\) 的主项。第二层的射影丛关系为 \(v^2=(-u+9H)v+2u^2-9Hu\)。在 \(X_1\) 上有 \(\int u^3=-30\)，\(\int u^2H=9\)，\(\int uH^2=1\)。置 \(U_\rho=2u+v-\rho H\)。用 \(p_*v=1\)、\(p_*1=0\) 及上述关系逐次消去 \(v\) 的高次幂，得 \(p_*(U_\rho^3)=9u^2+(27-9\rho)uH+(81-27\rho+3\rho^2)H^2\)，且 \(p_*(vU_\rho^3)=u\,p_*(U_\rho^3)\)。因此 \(\int_Z U_\rho^3 =m(54-108\rho+3\rho^2)-t(108-9\rho)\)。取 \(\rho=\frac3{41}\)。利用 \(q=t/m\le3/7\)，得到 \(\frac1m\int_Z U_{3/41}^3 =54-\frac{324}{41}+\frac{27}{1681} -q(108-\frac{27}{41}) \ge \frac{1296}{11767}>0\)。因 \(D=82u+41v-3H=41U_{3/41}\)，故 \(D^3\cdot Z=41^3\int_Z U_{3/41}^3>0\)。在光滑 \(X_2\) 上对 \(L\) 与 \(L(-Z)\) 应用 Hirzebruch–Riemann–Roch，四次项相消，三次项的差来自 \(1-\operatorname{ch}(\mathcal O(-Z))\) 的一次项 \([Z]\)，于是 \(\chi(Z,L|_Z)=n^3\frac{D^3\cdot Z}{6}+O(n^2)\)。由于 \(D^3\cdot Z>0\)，对充分大的 \(n\) 有 \(\chi(Z,L|_Z)>0\)。结合上一步的 \(h^0\ge\chi\)，得到所需的非零截面。
+
+最后证明非消失。若 \(f_1\) 在 \(X_1\) 中 Zariski 稠密且 \(f_2(\mathbb C)\subset Z\)，令 \(W\) 为 \(f_2\) 像的 Zariski 闭包。因 \(f_1\) 稠密，投影 \(W\to X_1\) 支配，故 \(\dim W\ge\dim X_1=3\)。另一方面 \(W\subset Z\)，而 \(Z\) 是 \(X_2\) 中不可约的三维除子，故 \(W=Z\)。非零截面 \(\sigma\) 的零集是 \(Z\) 的真闭子集，不能包含 \(W\)，所以 \(\sigma(j_2f)\) 沿 \(f\) 不恒为零。证毕。
+
+\end{proof}
+% agent-object: S5.B16
+\begin{remark}
+本节中 命题~\ref{stmt:LowTwistRatio} 依赖用户前提 H-4.1；该前提只在一个非空 Zariski 开集 \(U_{H\text{-}4.1}\) 上适用，本稿不独立证明它。定理~\ref{stmt:RestrictedSection} 本身不依赖 H-4.1，对任意光滑十二次曲线和满足 \(0<t/m\le3/7\) 的 \(Z\) 成立。这里得到的 \(n\) 可依赖 \(C\) 与 \(Z\)，但最终常数 \(41\) 不依赖 \(n,C,Z\) 或 \(f\)；评价后的极点估计由 引理~\ref{stmt:EvaluationLemma} 给出，并将在 第~\ref{sec:S6}~节 中与 \(a=82n,b=41n,s=3n\) 代入使用。本节不处理 \(t>3\) 的高扭转分支，也不处理 \(f_1\) 代数退化的情形；这些分支须在 第~\ref{sec:S6}~节 中借助其他已核验输入合并。
+
+\end{remark}
+% agent-object: none
+\section{主定理合并}\label{sec:S6}
+% agent-object: S6.B1
+\begin{proof}[证明（定理~\ref{stmt:MainTheorem}）]
+本段完成 定理~\ref{stmt:MainTheorem} 的证明。取 命题~\ref{stmt:RelativeDivisorExistence}、引理~\ref{stmt:TopWronskianBound} 与 命题~\ref{stmt:HighTwistBound} 所对应的非空 Zariski 开集，并与用户前提 H-4.1 的消失开集取交。光滑十二次曲线参数空间不可约，故所得交仍非空，记其为 \(U\)。对每个 \(C\in U\)，按 命题~\ref{stmt:RelativeDivisorExistence} 在有限满射 étale 覆盖的一个点上固定相对素除子 \(Z\subset X_2\)，其纤维类为 \([Z]=a_1u_1+du_2-tH\)，并记 \(m=a_1+d\)。该选取不依赖整曲线 \(f\)。以下固定 \(C\in U\) 和 Zariski 稠密整曲线 \(f:\mathbb C\to\mathbb P^2\)。
+
+先处理 §第一提升退化§ 的分支。若 \(f_1\) 代数退化，则由用户前提 H-4.2 得
+
+\[9T_f(r)\le N_f^{[1]}(r,C)+o(T_f(r))\quad\|.\]
+因此该分支满足 \(T_f(r)\le 41N_f^{[1]}(r,C)+o(T_f(r))\)，在有限 Lebesgue 测度的半径例外集之外成立。
+
+以下设 \(f_1\) 在 \(X_1\) 中 Zariski 稠密。若 \(t\ge4\)，由 命题~\ref{stmt:HighTwistBound} 直接得到
+
+\[T_f(r)\le 32N_f^{[1]}(r,C)+o(T_f(r))\quad\| ,\]
+从而更有 \(T_f(r)\le 41N_f^{[1]}(r,C)+o(T_f(r))\)。
+
+再设 \(f_1\) Zariski 稠密、\(t\le3\)，且 \(f_2(\mathbb C)\) 不包含于 \(Z\)。此时 \(Z\) 的定义截面 \(s_Z\) 是 \(\mathcal O_{X_2}(a_1u_1+du_2-tH)\) 的全局截面，并且沿 \(f_2\) 不恒为零，否则 \(f_2(\mathbb C)\) 的闭包会落在 \(Z\) 中。对 \(s_Z\) 应用 引理~\ref{stmt:EvaluationLemma}，取 \((a,b,s)=(a_1,d,t)\)，得
+
+\[tT_f(r)\le (a_1+d)N_f^{[1]}(r,C)+o(T_f(r))=mN_f^{[1]}(r,C)+o(T_f(r))\quad\| .\]
+由 命题~\ref{stmt:RelativeDivisorExistence} 中的 \(t/m\ge1/8\) 可得 \(m\le8t\)，故
+
+\[T_f(r)\le 8N_f^{[1]}(r,C)+o(T_f(r))\le 41N_f^{[1]}(r,C)+o(T_f(r)).\]
+最后处理 \(f_1\) Zariski 稠密、\(t\le3\) 且 \(f_2(\mathbb C)\subset Z\) 的分支。由 命题~\ref{stmt:LowTwistRatio}，在 H-4.1 下必有 \(0<t/m\le3/7\)。于是 定理~\ref{stmt:RestrictedSection} 的全部假设成立：\(d\ge1\)、\(a_1\ge2d\)、\(0<t/m\le3/7\)。取充分大的整数 \(n\)，得到非零限制截面
+
+\[\sigma\in \mathrm H^0\bigl(Z,\mathcal O_Z(82n u_1+41n u_2-3nH)\bigr).\]
+由于 \(f_1\) 在 \(X_1\) 中 Zariski 稠密且 \(f_2(\mathbb C)\subset Z\)，定理~\ref{stmt:RestrictedSection} 同时保证 \(\sigma(j_2f)\) 沿 \(f\) 不恒为零。将 引理~\ref{stmt:EvaluationLemma} 应用于闭子簇 \(Z\) 上的截面 \(\sigma\)，取 \((a,b,s)=(82n,41n,3n)\)，其中 \(s=3n>0\)、\(a,b\ge0\)，于是
+
+\[3nT_f(r)\le (82n+41n)N_f^{[1]}(r,C)+o(T_f(r))=123nN_f^{[1]}(r,C)+o(T_f(r))\quad\| .\]
+除以 \(3n\) 即得
+
+\[T_f(r)\le 41N_f^{[1]}(r,C)+o(T_f(r))\quad\| .\]
+上述四类穷尽了所有可能：\(f_1\) 代数退化；或 \(f_1\) Zariski 稠密且 \(t\ge4\)；或 \(f_1\) 稠密、\(t\le3\) 且 \(f_2(\mathbb C)\) 不包含于 \(Z\)；或 \(f_1\) 稠密、\(t\le3\) 且 \(f_2(\mathbb C)\subset Z\)。每一类中 \(N_f^{[1]}\) 的系数均不超过 41，误差项均为 \(o(T_f(r))\)。所用半径例外集分别来自 H-4.2、引理~\ref{stmt:EvaluationLemma} 与 定理~\ref{stmt:RestrictedSection}；每个分支只合并有限个有限 Lebesgue 测度的集合，故合并后例外集仍具有有限 Lebesgue 测度。所有估计均不限制 \(f\) 与 \(C\) 的接触阶，每个源点只计一次。开集 \(U\) 与 \(Z\) 的选取不依赖 \(f\)。因此 定理~\ref{stmt:MainTheorem} 成立。
+
+最后说明前提的使用和常数比较。H-4.1 仅用于 命题~\ref{stmt:LowTwistRatio} 以排除 \(t\le3\) 时 \(t/m>3/7\) 的高比值情形；H-4.2 仅用于 \(f_1\) 代数退化的分支。二者都是用户给定前提，不是本稿证明的定理。由基线计算，\(C_{12}=(173+\sqrt{29809})/4>41\)，归一化系数 \(1/41\) 大于 \(\alpha_{12}=(173-\sqrt{29809})/30\)，并且 \(1/41\) 与猜想系数 \(9\) 的差为 \(368/41\)。这完成了常数 \(41\) 的统一估计，并给出了它与题给基线及猜想系数之间的明确差距。
+
+\end{proof}
+% agent-object: none
+\section{结论}\label{sec:S7}
+% agent-object: S7.B1
+在用户给定前提 H-4 成立并满足其在 第~\ref{sec:S2}~节 中列明的适用条件时，主结论 定理~\ref{stmt:MainTheorem} 给出：存在光滑十二次平面曲线参数空间的一个非空 Zariski 开集 \(U\)，使得对每条 \(C\in U\) 和每条 Zariski 稠密整曲线 \(f:\mathbb C\to\mathbb P^2\)，均有 \(T_f(r)\le 41N_f^{[1]}(r,C)+o(T_f(r))\)，在有限 Lebesgue 测度的半径例外集之外成立，且不限制 \(f\) 与 \(C\) 的接触阶。该估计对每个源点只计一次；例外集可依赖 \(C,f\)。
+
+% agent-object: S7.B2
+H-4 的两条结论仅作为用户前提使用，不由本稿独立证明：第 1 条提供一般光滑十二次曲线上 \(E_{2,6}\Omega^1(\log C)\otimes\mathcal O(-3)\) 的消失开集，第 2 条提供第一对数提升代数退化时的 \(9T_f\le N_f^{[1]}+o(T_f)\) 估计。主定理中的开集 \(U\) 须与因子选取、消失开集及全接触阶评价的开集取交；相关选取与后续分支合并见 命题~\ref{stmt:RelativeDivisorExistence}、命题~\ref{stmt:LowTwistRatio} 与 第~\ref{sec:S6}~节。若 H-4 的适用条件不满足，则相应分支的常数不能由本结论直接断言。
+
+% agent-object: S7.B3
+\begin{center}
+\begin{tabular}{p{0.287\linewidth}p{0.287\linewidth}p{0.287\linewidth}}
+\toprule
+\textbf{分支} & \textbf{条件} & \textbf{所得系数或依据} \\
+\midrule
+第一对数提升代数退化 & 用户前提 H-4 第 2 条 & 常数 \(9\) \\
+第一对数提升 Zariski 稠密且 \(t\ge4\) & 高扭转分支，命题~\ref{stmt:HighTwistBound} & 常数 \(32\) \\
+第一对数提升 Zariski 稠密、\(t\le3\) 且第二提升不落入 \(Z\) & 定义截面评价，引理~\ref{stmt:EvaluationLemma} & 常数至多 \(8\) \\
+第一对数提升 Zariski 稠密、\(t\le3\) 且第二提升落入 \(Z\) & 低扭转约束与限制截面，命题~\ref{stmt:LowTwistRatio}、定理~\ref{stmt:RestrictedSection} & 常数 \(41\) \\
+\bottomrule
+\end{tabular}
+\end{center}
+% agent-object: S7.B4
+定量比较上，题给基线为 \(C_{12}=(173+\sqrt{29809})/4>41\)，互反归一化系数为 \(\alpha_{12}=1/C_{12}=4/(173+\sqrt{29809})=(173-\sqrt{29809})/30\)。因此本结论在 \(T_f\le C N_f^{[1]}+o(T_f)\) 的写法中把常数从 \(C_{12}\) 降至 \(41\)，在 \(N_f^{[1]}\ge\alpha T_f+o(T_f)\) 的归一化中把系数从 \(\alpha_{12}\) 升至 \(1/41\)；新系数 \(1/41\) 与平面情形的猜想系数 \(9\) 仍相差 \(368/41\)。这一差距说明本结果是十二次曲线情形的一级截断严格改进，而非对 Vojta 广义 \(abc\) 猜想系数的完整达成。
+
+% agent-object: S7.B5
+一般光滑射影 SNC 对 \((X,D)\) 的 \(K_X+D\) 一级截断估计仍未由本稿解决。本文的全接触阶局部评价机制可说明多分支相遇时每个源点仍只计一次，但从该局部机制到一般猜想所需的负扭转截面、非恒零评价及退化提升处理并未在一般情形建立；环面结果或两除子结果也不能直接替代这些输入。因此，定理~\ref{stmt:MainTheorem} 的范围限于用户前提 H-4 下的光滑十二次平面曲线族；一般 \(K_X+D\) 的一级截断猜想仍是未解决问题。
+
+\end{document}

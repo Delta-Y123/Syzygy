@@ -174,6 +174,13 @@ Worker 可用 `request_records` 按 ID 取件。`F-…` 提供事实记录，`:a
 
 报告是一次历史运行的统计快照，其模型、用量和结果不代表其他任务的表现。仓库收录汇总报告，原始运行日志、私有笔记、恢复文件和本机凭据不在发布内容中。
 
+
+### 值分布理论 · 一级截断第二主定理
+
+这次运行于 2026 年 11 月 24 日完成。生成的论文在所列前提 H-4 下，对一个非空 Zariski 开集中的光滑十二次平面曲线建立一级截断估计，得到统一常数 41。具体前提、适用范围和证明见论文。
+
+[论文 PDF](summary/level-one-nevanlinna/paper.pdf) · [LaTeX 源文件](summary/level-one-nevanlinna/paper.tex)
+
 ## 项目文件
 
 ```text
