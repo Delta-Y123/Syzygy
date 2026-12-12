@@ -43,6 +43,11 @@ const labels = {
   synthesis: "文献综述", search_summary: "检索摘要", access: "阅读范围", access_detail: "查阅说明",
   identifier: "文献标识", id: "编号", source: "原文来源", format: "格式", passage_count: "提取片段数",
   finding: "阅读发现", applicability: "适用性", arxiv_id: "arXiv", round: "轮次", curation_error: "整理错误",
+  route_board: "路线与工作量记录", last_work: "最近工作量", last_fact: "最近核验事实",
+  review_due: "待审计", last_verdict: "最近判定", unresolved_rounds: "未形成新事实的轮数",
+  advice: "主 Agent 建议", next_step: "下一步", size: "工作量", kind: "类别", route: "核验形式", reason: "选择依据",
+  metrics: "送审规模", proof_chars: "证明字数", source_count: "核验来源数", dependency_count: "依赖数",
+  replay_count: "重放材料数", submission_id: "提交编号",
 };
 const active = (status) => ["queued", "running", "stopping", "pausing"].includes(status);
 const literatureCoverage = {
@@ -903,7 +908,8 @@ function renderRecords(data) {
     ["memory", "主Agent整理后的研究摘要、发现和待解问题会显示在这里。"],
     ["literature", "文献Agent完成检索和阅读后会在这里列出来源与阅读笔记。"],
   ]) {
-    const source = data[name] || {};
+    const source = name === "memory" && data.route_board
+      ? {...(data.memory || {}), route_board: data.route_board} : data[name] || {};
     updatePanel(name, source, () => {
       const result = Object.entries(source).map(([key, value]) => {
         const content = node("div");

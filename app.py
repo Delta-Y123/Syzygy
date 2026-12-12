@@ -20,7 +20,7 @@ import local_credentials
 
 
 ROOT = Path(__file__).resolve().parent
-SERVICE_VERSION = "2026.11.22.22"
+SERVICE_VERSION = "2026.12.12.research-records.1"
 MAX_BODY = 2 * 1024 * 1024
 STATIC = {
     "/": ("index.html", "text/html"),

@@ -1,4 +1,5 @@
 """Client for OpenAI Responses-compatible endpoints (official API or a compatible gateway)."""
+from hashlib import sha256
 import ipaddress
 import json
 import os
@@ -171,10 +172,15 @@ def _stream_response(response, progress, on_event=None, control=None):
 
 
 def request(key, base, endpoint, body=None, timeout=None, progress=None, before_request=None,
-            on_event=None, control=None):
+            on_event=None, control=None, on_usage=None):
     url = base + "/" + endpoint
     timeout = _timeout(300) if timeout is None else timeout
     data = None if body is None else json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    input_id = None
+    if on_usage and body is not None:
+        # Same input and tool policy can be compared across effort and output-cap settings.
+        prompt = {k: body[k] for k in ("instructions", "input", "tools", "tool_choice", "text") if k in body}
+        input_id = sha256(json.dumps(prompt, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
     for attempt in range(RETRIES + 1):
         if control:
             control.check()
@@ -186,10 +192,14 @@ def request(key, base, endpoint, body=None, timeout=None, progress=None, before_
             data=data,
             headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
         )
+        result = None
+        started_at = monotonic()
+        result_status, http_status = "interrupted", None
         try:
             if progress:
                 progress("sending")
             with opener_for().open(req, timeout=timeout) as response:
+                http_status = getattr(response, "status", None)
                 try:
                     if control:
                         control.bind(response)
@@ -197,17 +207,21 @@ def request(key, base, endpoint, body=None, timeout=None, progress=None, before_
                         progress("connected" if response.headers.get_content_type() == "text/event-stream" else "buffered")
                     if progress and response.headers.get_content_type() == "text/event-stream":
                         started = True
-                        return _stream_response(response, progress, on_event, control)
+                        result = _stream_response(response, progress, on_event, control)
+                        result_status = result.get("status") or "completed"
+                        return result
                     result = json.load(response)
                     if control:
                         control.check()
                     if on_event:
                         on_event({"type": "response.completed", "response": result})
+                    result_status = (result.get("status") or "completed") if isinstance(result, dict) else "completed"
                     return result
                 finally:
                     if control:
                         control.release(response)
         except HTTPError as error:
+            result_status, http_status = "http_error", error.code
             try:
                 raw = error.read(24000).decode("utf-8", errors="replace")
             except (OSError, ValueError):
@@ -238,6 +252,7 @@ def request(key, base, endpoint, body=None, timeout=None, progress=None, before_
                 suffix = " 该地址拒绝了本机当前的出口网络；如已开启系统代理，请关闭后重试，或设置环境变量 OPENAI_PROXY 指定代理。"
             raise APIError(f"{_label(url)} HTTP {error.code} · {detail[:500]}{suffix}", error.code) from None
         except (URLError, TimeoutError, OSError) as error:
+            result_status = "stream_error" if started else "transport_error"
             if control:
                 control.check()
             if not started and attempt < RETRIES:
@@ -248,8 +263,26 @@ def request(key, base, endpoint, body=None, timeout=None, progress=None, before_
                 stage = "流式响应中断" if started else "等待 API 响应超时"
                 raise APIError(f"{_label(url)} · {stage}（{timeout} 秒未收到数据）。", 504) from None
             raise APIError(f"无法连接 {_label(url)}（{type(cause).__name__}）。") from None
+        except APIError as error:
+            result_status, http_status = "stream_error" if started else "api_error", error.status
+            raise
         except ValueError:
+            result_status = "invalid_response"
             raise APIError(f"{_label(url)} 返回的内容不是有效 JSON。") from None
+        finally:
+            if on_usage:
+                received = result if isinstance(result, dict) else {}
+                on_usage({
+                    "model": body.get("model") if body else None,
+                    "effort": (body.get("reasoning") or {}).get("effort") if body else None,
+                    "provider": urlsplit(base).hostname,
+                    "input_id": input_id,
+                    "output_limit": body.get("max_output_tokens") if body else None,
+                    "status": result_status, "http_status": http_status,
+                    "elapsed_seconds": round(monotonic() - started_at, 3),
+                    "response_id": received.get("id"), "usage": received.get("usage"),
+                    "incomplete_details": received.get("incomplete_details"),
+                })
 
 
 def _metadata_hints(entry):
@@ -699,7 +732,7 @@ def _reported_output_cap(error, current):
 
 def respond(key, base, settings, instructions, payload, web=False, limit=10000, progress=None, *,
             worker_ceiling=None, budget_event=None, before_request=None, on_event=None, control=None, timeout=None,
-            retry_incomplete=True):
+            retry_incomplete=True, on_usage=None):
     model = settings["model"]
     deepseek = is_deepseek(base)
     body = {
@@ -742,6 +775,8 @@ def respond(key, base, settings, instructions, payload, web=False, limit=10000, 
                 options["before_request"] = before_request
             if on_event:
                 options["on_event"] = on_event
+            if on_usage:
+                options["on_usage"] = on_usage
             if control:
                 options["control"] = control
             if timeout is not None:

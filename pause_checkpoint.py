@@ -7,13 +7,15 @@ MAX_CAPTURE_CHARS = 1_000_000
 
 
 class CallCapture:
-    def __init__(self, path, writer, model):
+    def __init__(self, path, writer, model, role=None):
         self.path, self.writer = path, writer
         self.lock = Lock()
         self.frozen = False
         self.last_saved = 0
         self.data = {"model": model, "response_id": None, "reasoning_text": "", "output_text": "",
                      "events_received": 0, "text_truncated": False, "terminal_status": None}
+        if role:
+            self.data["role"] = role
 
     def _append(self, field, text):
         if not isinstance(text, str) or not text:
@@ -62,6 +64,12 @@ class CallCapture:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.writer(self.path, self.data)
         self.last_saved = monotonic()
+
+    def request_usage(self, attempt):
+        with self.lock:
+            if not self.frozen:
+                self.data.setdefault("requests", []).append(attempt)
+                self._save()
 
     def freeze(self):
         with self.lock:

@@ -3,7 +3,7 @@ from copy import deepcopy
 from threading import Event, Thread
 from unittest.mock import patch
 import json
-from test_resume import LocalJobTestCase, app, engine, openai_api
+from test_resume import LocalJobTestCase, REPLY, app, engine, openai_api
 import verification as review
 
 
@@ -189,6 +189,32 @@ class VerificationTests(LocalJobTestCase):
         self.assertEqual(set(finals[0]["unit_reports"]), {"A", "B"})
         self.assertNotIn("private worker continuation", json.dumps(seen))
         self.assertEqual(job.state["facts"], [])  # Only the outer acceptance gateway publishes facts.
+
+    def test_worker_replay_source_reaches_only_the_unit_that_references_it(self):
+        job, _ = self.flow()
+        worker = job.recovery["workers"]["worker-1"]["worker"]
+        job.save_worker(worker, stage="worker")
+        replay = {
+            "replay": ["from fractions import Fraction", "assert Fraction(1, 2) * 2 == 1"],
+            "replay_command": "python check.py",
+            "replay_status": "not executed",
+        }
+
+        def respond(key, base, setting, instructions, payload, *args, **kwargs):
+            if instructions == engine.WORKER:
+                return {**REPLY, **replay}
+            if instructions.startswith(review.REVIEW_PLAN):
+                return two_units([source["id"] for source in payload["source_index"]])
+            return self.fake(key, base, setting, instructions, payload, *args, **kwargs)
+
+        with patch("openai_api.respond", side_effect=respond):
+            result = job.step_attempt(worker, 1, job.state["plan"], job.state["literature"], {}, 1, "normal")
+
+        self.assertEqual(result["review"]["verdict"], "accept")
+        self.assertEqual(review.replay_fields(result["candidate"]), replay)
+        by_unit = {p["unit"]["id"]: p["source_excerpts"] for i, p in self.calls if i == review.UNIT_VERIFIER}
+        self.assertNotIn("REPLAY", {source["id"] for source in by_unit["A"]})
+        self.assertEqual([json.loads(source["text"]) for source in by_unit["B"] if source["id"] == "REPLAY"], [replay])
 
     def test_invalid_plans_cannot_omit_sources_obligations_or_hide_cycles(self):
         base = two_units(["claim", "L1", "L2"])
