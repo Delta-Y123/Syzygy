@@ -174,6 +174,11 @@ Worker 可用 `request_records` 按 ID 取件。`F-…` 提供事实记录，`:a
 
 报告是一次历史运行的统计快照，其模型、用量和结果不代表其他任务的表现。仓库收录汇总报告，原始运行日志、私有笔记、恢复文件和本机凭据不在发布内容中。
 
+### 轴正则有限外部潮汐下 Kerr Carter 张量的一阶延续
+
+这次运行于 2026 年 11 月 23 日创建，11 月 25 日生成 6 页论文。
+
+[论文 PDF](summary/kerr-tidal-carter/paper.pdf) · [LaTeX 源文件](summary/kerr-tidal-carter/paper.tex)
 
 ### 值分布理论 · 一级截断第二主定理
 

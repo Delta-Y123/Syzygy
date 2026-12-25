@@ -1,0 +1,304 @@
+\documentclass{article}
+\usepackage[UTF8]{ctex} 
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{tikz}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usetikzlibrary{arrows.meta, intersections}
+\graphicspath{{./}}
+\geometry{a4paper, margin=1in}
+\usepackage[colorlinks,linkcolor=blue,urlcolor=blue]{hyperref} 
+\title{轴正则有限外部潮汐下 Kerr Carter 张量的一阶延续}
+\author{}
+\date{}
+
+\newtheorem{definition}{定义}
+\newtheorem{lemma}{引理}
+\newtheorem{example}{例}
+\newtheorem{theorem}{定理}
+\newtheorem{corollary}{推论}
+\newtheorem{remark}{注}
+\newtheorem{proposition}{命题}
+\newtheorem{exercise}{习题}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\B}{\mathcal{B}}
+\newcommand{\Leb}{\mathcal{L}}
+\newcommand{\abs}[1]{\left|#1\right|}
+\newcommand{\norm}[1]{\left\|#1\right\|}
+\newcommand{\inner}[2]{\left\langle #1, #2 \right\rangle}
+\newcommand{\diff}{\,\mathrm{d}}
+
+\DeclareMathOperator{\Head}{Head}
+\DeclareMathOperator{\Tail}{Tail}
+\DeclareMathOperator{\Sop}{S}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+	language=Python,
+	backgroundcolor=\color{backcolour},
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{magenta},
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,
+	breaklines=true,
+	captionpos=b,
+	keepspaces=true,
+	numbers=left,
+	numbersep=5pt,
+	showspaces=false,
+	showstringspaces=false,
+	showtabs=false,
+	frame=single,
+	framesep=5pt,
+	rulecolor=\color{black},
+	tabsize=2
+}
+\lstset{style=mystyle}
+
+\setcounter{tocdepth}{2}
+
+% Agent typography defaults for Unicode math in prose.
+\IfFontExistsTF{Libertinus Serif}{\setmainfont{Libertinus Serif}}{
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+}
+\setlength{\emergencystretch}{3em}
+\setcounter{secnumdepth}{2}
+\begin{document}
+\maketitle
+\begin{abstract}
+% agent-object: front.abstract
+对任意 M>0、|a|<M，证明 AKNT15 四维真空畸变 Kerr 族中，允许背景 Carter 张量在视界外某个非空开集上一阶延续的轴正则有限潮汐方向恰为零方向。证明对任意局部光滑修正成立，不要求修正继承定常性或轴对称性。将全动量泊松恒等式限制到子午动量后，先用最高多极产生的禁阻模态排除三阶及以上情形，再用同一未知系数的两个不相容取值排除纯四极。论证包括 Schwarzschild 背景。
+
+% agent-object: front.keywords
+\noindent\textbf{关键词：}畸变 Kerr 度量、Carter 张量、外部潮汐多极、线性化 Killing 张量方程、子午动力学
+% agent-object: none
+\end{abstract}
+\tableofcontents
+% agent-object: none
+\section{引言}\label{sec:S1}
+% agent-object: S1.B1
+固定背景参数 \(M>0\)、\(|a|<M\)，并采用下列参数与坐标约定：
+
+% agent-object: S1.B2
+\[m=\sigma=\sqrt{M^2-a^2},\qquad r_+=M+m,\qquad \alpha=-\frac{a}{M+m},\qquad x=\frac{r-M}{m},\qquad y=\cos\theta.\]
+% agent-object: S1.B3
+取 \(t=\mathcal T\) 为有量纲时间。外部潮汐方向 \(\mathbf b=(b_\ell)_{\ell\ge1}\) 是有限支撑实数列；记 \(\mathcal B_{\mathrm{ext}}\) 为满足轴正则条件 \(\sum_{j\ge0}b_{2j+1}=0\) 的这类数列的集合。沿给定方向变分时取 \(c_0=0\)、\(c_\ell=\varepsilon b_\ell\)（\(\ell\ge1\)）。工作的视界外坐标域为
+
+% agent-object: S1.B4
+\[\mathcal E_{M,a}=\{r>r_+,\ 0<\theta<\pi,\ r^2-2Mr+a^2\cos^2\theta\ne0\}.\]
+% agent-object: S1.B5
+Abdolrahimi、Kunz、Nedkova 和 Tzounis 的畸变 Kerr 度量在有量纲形式下具有共形子午块 \cite{L4}。下面列出所用的度量公式（《Properties of the Distorted Kerr Black Hole》，arXiv:1509.01665v2，§2，式 (1)–(3)），以便直接复核后文的变分。
+
+% agent-object: S1.B6
+令 \(P_j\) 为 Legendre 多项式，置 \(R=\sqrt{x^2+y^2-1}\)、\(L_j=R^jP_j(xy/R)\)。定义
+
+% agent-object: S1.B7
+\[\begin{aligned}
+U&=\sum_{\ell\ge1}c_\ell L_\ell,\\
+V&=\sum_{j,k\ge1}\frac{jk\,c_jc_k}{j+k}\bigl(L_jL_k-R^2L_{j-1}L_{k-1}\bigr)\\
+&\quad+\sum_{\ell\ge1}c_\ell\sum_{k=0}^{\ell-1}\bigl[(-1)^{\ell-k+1}(x+y)-x+y\bigr]L_k,\\
+u&=-\alpha\exp\!\left(2(x-y)\sum_{\ell\ge1}c_\ell\sum_{k=0}^{\ell-1}L_k\right),\\
+v&=\alpha\exp\!\left(2(x+y)\sum_{\ell\ge1}c_\ell\sum_{k=0}^{\ell-1}(-1)^{\ell-k}L_k\right).
+\end{aligned}\]
+% agent-object: S1.B8
+用这些函数构造
+
+% agent-object: S1.B9
+\[\begin{aligned}
+\mathcal A&=(x^2-1)(1+uv)^2-(1-y^2)(v-u)^2,\\
+\mathcal B&=[x+1+(x-1)uv]^2+[(1+y)u+(1-y)v]^2,\\
+\mathcal C&=(x^2-1)(1+uv)[v-u-y(u+v)]\\
+&\quad+(1-y^2)(v-u)[1+uv+x(1-uv)],\\
+\omega&=2m e^{-2U}\frac{\mathcal C}{\mathcal A}-\frac{4m\alpha}{1-\alpha^2}\exp\!\left(-2\sum_{j\ge0}c_{2j}\right).
+\end{aligned}\]
+% agent-object: S1.B10
+于是度量为
+
+% agent-object: S1.B11
+\[\begin{aligned}
+g_\varepsilon={}&-e^{2U}\frac{\mathcal A}{\mathcal B}(dt-\omega\,d\phi)^2\\
+&+\frac{m^2\mathcal B e^{-2U+2V}}{(1-\alpha^2)^2}\left(\frac{dx^2}{x^2-1}+\frac{dy^2}{1-y^2}\right)\\
+&+m^2e^{-2U}\frac{\mathcal B}{\mathcal A}(x^2-1)(1-y^2)\,d\phi^2.
+\end{aligned}\]
+% agent-object: S1.B12
+当 \(\alpha=0\) 时取上述公式的光滑极限；反转 \(\phi\) 对应反转旋转方向。在 \(\varepsilon=0\) 时，\(g_0\) 是质量为 \(M\)、比角动量为 \(a\) 的 Boyer–Lindquist 坐标 Kerr 度量。取度量号差 \((-+++)\)，令 \(q=(t,r,\theta,\phi)\)，并记其对应的正则动量为 \(p\)。泊松括号的约定为
+
+% agent-object: S1.B13
+\[\{F,G\}=\sum_{\mu=0}^3\left(\frac{\partial F}{\partial q^\mu}\frac{\partial G}{\partial p_\mu}-\frac{\partial F}{\partial p_\mu}\frac{\partial G}{\partial q^\mu}\right).\]
+% agent-object: S1.B14
+参数微分时固定 \(m,\alpha,q,p\)。测地 Hamiltonian、它的一阶变分以及背景 Carter 二次量分别记为
+
+% agent-object: S1.B15
+\[\begin{aligned}
+H_\varepsilon&=\tfrac12 g_\varepsilon^{\mu\nu}p_\mu p_\nu,\qquad H_0=H_\varepsilon\big|_{\varepsilon=0},\\
+h_{\mu\nu}&=\left.\partial_\varepsilon(g_\varepsilon)_{\mu\nu}\right|_{\varepsilon=0},\\
+H_1&=\left.\partial_\varepsilon H_\varepsilon\right|_{\varepsilon=0}=-\tfrac12 g_0^{\mu\rho}h_{\rho\lambda}g_0^{\lambda\nu}p_\mu p_\nu,\\
+Q_0&=p_\theta^2+\cot^2\theta\,p_\phi^2-a^2\cos^2\theta\bigl(p_t^2+2H_0\bigr).
+\end{aligned}\]
+% agent-object: S1.B16
+一阶延续在这里是局部问题：修正张量的十个独立分量均可任意光滑地依赖 \(t,r,\theta,\phi\)，而一阶泊松恒等式须对候选开集上每个基点的全部动量成立。
+
+% agent-object: S1.B17
+\begin{theorem}\label{stmt:Main}
+对每个 \(M>0\)、\(|a|<M\) 和 \(\mathbf b\in\mathcal B_{\mathrm{ext}}\)，存在非空开集 \(\Omega\subset\mathcal E_{M,a}\) 及光滑对称逆变二阶张量 \(K_1\)，使 \(Q_1=K_1^{\mu\nu}p_\mu p_\nu\) 满足
+
+\[\{Q_1,H_0\}+\{Q_0,H_1\}=0\qquad\text{在 }T^*\Omega\text{ 上恒等成立},\]
+当且仅当 \(\mathbf b=\mathbf 0\)。此结论包括 Schwarzschild 背景 \(a=0\)。
+
+\end{theorem}
+% agent-object: S1.B18
+证明只使用全动量恒等式在子午动量上的限制，不诉诸精确可分离性分类。这个限制给出两种障碍：最高多极至少为三时，一个由最高多极决定的指数模态必须消失却不为零；纯四极时，两个不同模态迫使同一个未知系数取不同值。
+
+% agent-object: none
+\section{任意局部修正的子午相容条件}\label{sec:S2}
+% agent-object: S2.B1
+\subsection{从四维泊松恒等式到子午相容条件}
+% agent-object: S2.B2
+置 \(s=\operatorname{arcosh}x\)、\(d=1-\alpha^2\)，以点表示 \(\varepsilon=0\) 处的变分。由 \(x=\cosh s\)、\(y=\cos\theta\)，题给度量的子午块为 \(F_\varepsilon(ds^2+d\theta^2)\)，其中
+
+% agent-object: S2.B3
+\[F_\varepsilon=\frac{m^2}{d^2}\mathcal B e^{-2U+2V},\qquad F_0=(M+m\cosh s)^2+a^2\cos^2\theta,\qquad F_1=\dot F.\]
+% agent-object: S2.B4
+引入 \(z=s+i\theta\)、\(w=s-i\theta\)，并记 \(X=e^{z/2}\)、\(Y=e^{w/2}\)、\(D=2\partial_z\)、\(E=2\partial_w\)。令 \(P(\lambda)=\prod_{j=-2}^2(\lambda-j)\)。
+
+% agent-object: S2.B5
+\begin{lemma}\label{stmt:MeridionalCompatibility}
+若存在 定理~\ref{stmt:Main} 所述的一阶修正，则在某个子午开片的局部复邻域内，存在分别依赖 \(z\)、\(w\) 的全纯函数 \(f(z)\)、\(g(w)\)，满足
+
+\[\begin{aligned}
+F_0 f''+3F_{0,z}f'+2F_{0,zz}f-F_0 g''-3F_{0,w}g'-2F_{0,ww}g
+&=2(F_{1,zz}-F_{1,ww}).
+\end{aligned}\]
+其中逗号表示偏导，撇号表示对各函数自身变量的导数。特别地，\(F_1\) 是 \(X,Y\) 的有限 Laurent 多项式，并满足
+
+\[P(D)P(E)(D^2-E^2)F_1=0.\]
+\end{lemma}
+% agent-object: S2.B6
+\begin{proof}[证明（引理~\ref{stmt:MeridionalCompatibility}）]
+在候选开集 \(\Omega\) 中取一个坐标盒，固定其中的 \(t,\phi\)，再将泊松恒等式限制到 \(p_t=p_\phi=0\)。由于度量在 \((t,\phi)\) 块与子午块之间没有交叉项，\(H_0,H_1\) 对 \(p_t,p_\phi\) 的偏导在该动量切片上均为零；它们对 \(t,\phi\) 的偏导也恒为零。因此，\(Q_1\) 沿 \(t,\phi\) 的导数以及含 \(p_t,p_\phi\) 的分量均不参与限制后的方程。坐标变换 \(r\mapsto s\) 与 \(\varepsilon\) 无关，使用对应的正则动量后，所得到的正是二维一阶泊松恒等式，其 Hamiltonian 与背景积分为
+
+\[H_\varepsilon^{\mathrm{mer}}=\frac{p_s^2+p_\theta^2}{2F_\varepsilon},\qquad Q_0^{\mathrm{mer}}=p_\theta^2-a^2\cos^2\theta\,\frac{p_s^2+p_\theta^2}{F_0}.\]
+使用正则复动量 \(p_s=p_z+p_w\)、\(p_\theta=i(p_z-p_w)\)。将二维 Hamiltonian 与二次型记为 \(H=2p_zp_w/F\) 和 \(Q=S p_z^2+T p_w^2+L p_zp_w\)。比较 \(\{Q,H\}\) 中 \(p_z^3,p_w^3,p_z^2p_w,p_zp_w^2\) 的系数，得到
+
+\[S_w=0,\qquad T_z=0,\qquad (FL)_w=-FS_z-2F_zS,\qquad (FL)_z=-FT_w-2F_wT.\]
+这些等式可在模 \(\varepsilon^2\) 的意义下使用，无需假定存在精确的畸变积分。背景积分给出 \(S_0=T_0=-1\)。令 \(f=S_1\)、\(g=T_1\)；前两式的一阶部分是 Cauchy–Riemann 方程，故光滑的 \(f,g\) 分别是 \(z,w\) 的局部全纯函数。对后两式分别取 \(z,w\) 导数，令左边的混合偏导相等，再取一阶部分，即得所述相容式。
+
+Legendre 多项式展开后，\(L_\ell\) 是 \(x,y\) 的多项式：每一项都具有 \((xy)^{\ell-2k}(x^2+y^2-1)^k\) 的形式。由题给度量公式及有限支撑性，\(\dot U,\dot V,\dot u,\dot v,\dot{\mathcal B}\) 也都是多项式，且
+
+\[F_1=2F_0(\dot V-\dot U)+\frac{m^2}{d^2}\dot{\mathcal B}.\]
+因此，相容式两边都可局部全纯化为独立变量 \(z,w\) 的函数。它们在 \(w=\bar z\) 的实开片上相等，所以在一个复邻域内恒等：换回复化的 \(s,\theta\) 后，可先固定实 \(\theta\) 对 \(s\) 用一元恒等定理，再固定复 \(s\) 对 \(\theta\) 用同一定理。这里不需要延拓四维修正张量。
+
+在指数变量中，\(x=(XY+X^{-1}Y^{-1})/2\)、\(y=(XY^{-1}+X^{-1}Y)/2\)，所以 \(F_1\) 是有限 Laurent 多项式，而背景因子为
+
+\[\begin{aligned}
+F_0={}&M^2+\frac{m^2+a^2}{2}+\frac{m^2}{4}(X^2Y^2+X^{-2}Y^{-2})\\
+&+Mm(XY+X^{-1}Y^{-1})+\frac{a^2}{4}(X^2Y^{-2}+X^{-2}Y^2).
+\end{aligned}\]
+相容式中含 \(f\) 的项在 \(Y\) 中只含指数 \(-2,-1,0,1,2\)，故被 \(P(E)\) 消去；含 \(g\) 的项同理被 \(P(D)\) 消去。两算子可交换，而 \(4(\partial_z^2-\partial_w^2)=D^2-E^2\)，于是得到所述消元恒等式。特别地，若 \(P(i)P(k)(i^2-k^2)\ne0\)，则 \([X^iY^k]F_1=0\)，其中方括号表示相应的 Laurent 系数。这是局部恒等式的系数比较，不需要任何无穷远条件。
+
+\end{proof}
+% agent-object: none
+\section{最高多极至少为三时的模态障碍}\label{sec:S3}
+% agent-object: S3.B1
+\begin{proposition}\label{stmt:HigherMultipoles}
+设 \(\mathbf b\ne\mathbf 0\)，且其最高非零多极 \(N=\max\{\ell:b_\ell\ne0\}\) 满足 \(N\ge3\)。则不存在 定理~\ref{stmt:Main} 所述的一阶修正。
+
+\end{proposition}
+% agent-object: S3.B2
+\begin{proof}[证明（命题~\ref{stmt:HigherMultipoles}）]
+以下次数均指关于 \(x\) 的次数，允许系数依赖 \(y\)。在 \(L_\ell\) 的 Legendre 展开中，取每个 \((x^2+y^2-1)^k\) 的最高次项便得到 \([x^\ell]L_\ell=P_\ell(y)\)，故 \([x^N]\dot U=b_NP_N(y)\)。在 \(\dot V\) 的内和中，\(k=\ell-1\) 时乘在 \(L_k\) 前的是 \(2y\)；其余项至多为 \(x\) 的一次式乘以关于 \(x\) 次数至多为 \(\ell-2\) 的 \(L_k\)。因此 \(\dot V\) 关于 \(x\) 的次数至多为 \(N-1\)。
+
+记 \(A_u,A_v\) 为题给 \(u,v\) 的指数部分的变分，即 \(\dot u=-\alpha A_u\)、\(\dot v=\alpha A_v\)。两者关于 \(x\) 的次数至多为 \(N\)。对每个 \(\ell\)，只有内和中的 \(k=\ell-1\) 项可能贡献 \(x^\ell\)，而两个指数中对应的最高次项符号相反。故 \(A_u+A_v\) 关于 \(x\) 的次数至多为 \(N-1\)。记 \(W\) 为乘积 \(uv\) 的一阶变分，则
+
+\[W=\left.\partial_\varepsilon(uv)\right|_{\varepsilon=0}=-\alpha^2(A_u+A_v).\]
+因此 \(W\) 关于 \(x\) 的次数也至多为 \(N-1\)。在 \(\mathcal B\) 的第一个平方项中，括号的背景值为 \(dx+1+\alpha^2\)，其变分为 \((x-1)W\)，关于 \(x\) 的次数至多为 \(N\)。第二个平方项的括号背景值为 \(-2\alpha y\)，其变分关于 \(x\) 的次数至多为 \(N\)。因此 \(\dot{\mathcal B}\) 关于 \(x\) 的次数至多为 \(N+1\)。
+
+由 引理~\ref{stmt:MeridionalCompatibility} 中的变分式 \(F_1=2F_0(\dot V-\dot U)+(m^2/d^2)\dot{\mathcal B}\)，可知 \(2F_0\dot V\) 和 \((m^2/d^2)\dot{\mathcal B}\) 的 \(x\) 次数均至多为 \(N+1\)。而 \(F_0\) 的最高次项为 \(m^2x^2\)，故 \(-2F_0\dot U\) 的 \(x^{N+2}\) 项为 \(-2m^2b_Nx^{N+2}P_N(y)\)。于是 \(F_1=-2m^2b_Nx^{N+2}P_N(y)+R_N(x,y)\)，其中余项 \(R_N(x,y)\) 关于 \(x\) 的次数至多为 \(N+1\)。
+
+比较 \(X^{2N}Y^4\) 的系数。一般指数对 \((i,k)\) 对应径向因子 \(e^{(i+k)s/2}\) 与角向因子 \(e^{\mathrm{i}(i-k)\theta/2}\)；这里所需的径向指数为 \(N+2\)，角向指数为 \(N-2\)。低次项无法产生径向指数 \(N+2\)，而 \(x^{N+2}\) 中 \(e^{(N+2)s}\) 的系数是 \(2^{-N-2}\)。Legendre 生成函数
+
+\[\sum_{n\ge0}P_n(\cos\theta)\,t^n=(1-te^{\mathrm{i}\theta})^{-1/2}(1-te^{-\mathrm{i}\theta})^{-1/2}\]
+给出 \(P_N(\cos\theta)\) 中 \(e^{\mathrm{i}(N-2)\theta}\) 的系数：两因子分别取 \(t^{N-1}\) 与 \(t^1\)，故该系数为 \(\binom{2N-2}{N-1}/(2\cdot4^{N-1})\)。综上，
+
+\[[X^{2N}Y^4]F_1=-2m^2b_N\,2^{-N-2}\frac{\binom{2N-2}{N-1}}{2\cdot4^{N-1}}\ne0.\]
+然而 \(2N\ge6\)，故 \(P(2N)P(4)((2N)^2-4^2)\ne0\)。引理~\ref{stmt:MeridionalCompatibility} 要求同一系数为零，矛盾。
+
+\end{proof}
+% agent-object: none
+\section{纯四极障碍与分类的完成}\label{sec:S4}
+% agent-object: S4.B1
+\begin{proposition}\label{stmt:Quadrupole}
+对任意 \(M>0\)、\(|a|<M\)，若 \(b_2\ne0\) 且其余 \(b_\ell=0\)，则不存在 定理~\ref{stmt:Main} 所述的一阶修正。
+
+\end{proposition}
+% agent-object: S4.B2
+\begin{proof}[证明（命题~\ref{stmt:Quadrupole}）]
+一阶变分和一阶方程均为线性，故可除以 \(b_2\)，取 \(b_2=1\)。沿用 第~\ref{sec:S3}~节 中的指数变分 \(A_u,A_v\)。由题给公式直接得到
+
+\[\begin{aligned}
+2\dot U&=3x^2y^2-x^2-y^2+1,&\qquad \dot V&=2x(y^2-1),\\
+A_u&=2(x-y)(1+xy),& A_v&=2(x+y)(1-xy),\\
+A_u+A_v&=4x(1-y^2),& A_u-A_v&=4y(x^2-1).
+\end{aligned}\]
+对 \(\mathcal B\) 的两个平方项分别求导，使用其括号的背景值 \(dx+1+\alpha^2\) 和 \(-2\alpha y\)，得
+
+\[\dot{\mathcal B}=-8\alpha^2(dx+1+\alpha^2)x(x-1)(1-y^2)+16\alpha^2y^2\bigl[x^2-1+x(1-y^2)\bigr].\]
+将此式代入 \(F_1=2F_0(\dot V-\dot U)+(m^2/d^2)\dot{\mathcal B}\)。由于 \(F_0=m^2x^2+2Mmx+M^2+a^2y^2\)，且 \(2(\dot V-\dot U)=-(3y^2-1)x^2+4(y^2-1)x+y^2-1\)，而 \(\dot{\mathcal B}\) 关于 \(x\) 的次数至多为三，故 \([x^4]F_1=-m^2(3y^2-1)\)。三次项的系数为 \([x^3]F_1=-2Mm(3y^2-1)+4m^2(y^2-1)+8m^2(\alpha^2/d)(y^2-1)\)；代入 \(\alpha^2/d=(M-m)/(2m)\) 后化为 \(-2Mm(y^2+1)\)。因此 \(F_1=-m^2(3y^2-1)x^4-2Mm(y^2+1)x^3+R_2(x,y)\)，其中余项 \(R_2(x,y)\) 关于 \(x\) 的次数至多为二。
+
+角向因子 \(y^2\) 中 \(e^{2\mathrm{i}\theta}\) 的系数为 \(1/4\)。指数对 \((6,2)\) 与 \((5,1)\) 均对应角向指数 \(2\)，径向指数分别为 \(4\) 和 \(3\)。由于 \(x^4=\cosh^4 s\) 不含径向指数 \(3\)，两系数分别由上式的 \(x^4\) 项和 \(x^3\) 项给出：
+
+\[[X^6Y^2]F_1=-\frac{3m^2}{64},\qquad [X^5Y]F_1=-\frac{Mm}{16}.\]
+此外，\(F_1\) 关于 \(x\) 的次数至多为四。\(x\) 的两个 Laurent 单项式的指数和分别为 \(2\) 和 \(-2\)，而 \(y\) 的两个 Laurent 单项式的指数和均为零。因此 \(F_1\) 的每个单项式 \(X^iY^k\) 都满足 \(i+k\le8\)。
+
+现在对 引理~\ref{stmt:MeridionalCompatibility} 的相容式只施加 \(P(D)\)，消去含 \(g\) 的项，保留含 \(f\) 的项。比较 \(Y^1\) 的系数；背景因子中这一列只有 \(MmXY\)。除以 \(MmX\)，得到关于 \(f\) 的常系数方程
+
+\[\frac{P(D+1)(D+1)(D+2)}{4}f=\frac{[Y^1]P(D)(D^2-E^2)F_1}{2MmX}.\]
+右端是 \(X\) 的有限 Laurent 多项式，最大指数至多为 \(6\)：取 \(Y^1\) 列后，原指数 \(i\le7\)，再除以 \(X\)。左端算子的特征根，以 \(D\) 的本征值计，均在 \(\{-3,-2,-1,0,1\}\) 中。常系数方程的局部通解因此是有限和 \(\sum_i q_i(z)X^i\)，其中 \(q_i\) 是多项式。非共振的指数强迫有同指数、常系数的特解；只有特征根处可能出现非常数多项式因子。故 \(f\) 没有 \(X^8\) 项，且 \(X^4\) 项的系数 \(f_4\) 为常数，允许为零。这是方程的推论，并非对未知函数形式的预设。
+
+在相容式中，背景单项式 \(cX^jY^k\) 与 \(f_4X^4\) 在含 \(f\) 的部分产生的项为
+
+\[\frac{c(4+j)(4+2j)}{4}f_4X^{4+j}Y^k.\]
+施加 \(P(D)\) 后，先比较 \(X^5Y\)。只有背景项 \(MmXY\) 与 \(f_4X^4\) 匹配；约去 \(P(5)\ne0\)，得到
+
+\[\frac{30}{4}Mm f_4=12\left(-\frac{Mm}{16}\right),\qquad f_4=-\frac{1}{10}.\]
+再比较 \(X^6Y^2\)。背景的 \(Y^2\) 列只有 \(m^2X^2Y^2/4\) 和 \(a^2X^{-2}Y^2/4\)；后者需要 \(f\) 中不存在的 \(X^8\) 项。约去 \(P(6)\ne0\)，得到
+
+\[3m^2 f_4=16\left(-\frac{3m^2}{64}\right),\qquad f_4=-\frac{1}{4}.\]
+不同指数的指数多项式在任意局部开片上线性独立，故两次比较必须同时成立。所得数值矛盾。两次求值只用到 \(Mm>0\) 和 \(m^2>0\)，不要求 \(a\ne0\)。
+
+\end{proof}
+% agent-object: S4.B3
+\subsection{分类的完成}
+% agent-object: S4.B4
+\begin{proof}[证明（定理~\ref{stmt:Main}）]
+若 \(\mathbf b\ne\mathbf 0\)，有限支撑性保证最高非零多极 \(N\) 存在。轴正则条件排除 \(N=1\)；当 \(N=2\) 时，它迫使 \(b_1=0\)，因而 命题~\ref{stmt:Quadrupole} 适用；当 \(N\ge3\) 时，命题~\ref{stmt:HigherMultipoles} 适用。故任何非零方向都不允许所求的一阶延续。反之，\(\mathbf b=\mathbf 0\) 时度量变分为零，因此 \(H_1=0\)，取 \(K_1=0\) 即可在全余切丛上满足题设的一阶恒等式。
+
+\end{proof}
+% agent-object: none
+\section{结论}\label{sec:S5}
+% agent-object: S5.B1
+定理~\ref{stmt:Main} 的分类是：对每个 \(M>0\)、\(|a|<M\)，允许背景 Carter 张量在某个视界外非空开集上一阶延续的轴正则有限潮汐方向恰为 \(\{\mathbf 0\}\)。第~\ref{sec:S2}~节 的必要条件适用于任意局部光滑修正，不要求修正继承定常性或轴对称性；第~\ref{sec:S3}~节 与 第~\ref{sec:S4}~节 的排除结果均包括 \(a=0\)。
+
+% agent-object: none
+\begin{thebibliography}{1}
+\bibitem{L4} Abdolrahimi, Shohreh, Kunz, Jutta, Nedkova, Petya, Tzounis, Christos · Properties of the distorted Kerr black hole · 2015 · arXiv:1509.01665v2 · https://arxiv.org/html/1509.01665v2
+\end{thebibliography}
+\end{document}
