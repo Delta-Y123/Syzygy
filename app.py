@@ -259,6 +259,9 @@ class Workshop(ThreadingHTTPServer):
         return job.id
 
     def resume(self, run_id, body, retry_actor=None, retry_token=None):
+        if (retry_actor == "literature" and body.get("online_search") is not True
+                and body.get("download_sources") is not True):
+            raise ValueError("请先选择联网检索或下载正文，再重试文献任务。")
         with self.jobs_lock:
             if any(not job.finished.is_set() for job in self.jobs.values()):
                 raise ValueError("还有研究正在运行或保存。请等到已暂停后再继续。")
