@@ -113,6 +113,22 @@ fn partial_copy_keeps_previous_artifact() {
 }
 
 #[tauri::command]
+async fn save_package(contents: String) -> Result<(), String> {
+    let Some(path) = rfd::AsyncFileDialog::new()
+        .set_file_name("Syzygy.json")
+        .add_filter("Syzygy", &["json"])
+        .save_file()
+        .await
+    else {
+        return Ok(());
+    };
+    if path.path().extension().and_then(|s| s.to_str()) != Some("json") {
+        return Err("请选择 JSON 文件".into());
+    }
+    save_copy(path.path(), contents.as_bytes(), contents.len() as u64)
+}
+
+#[tauri::command]
 async fn import_runs(engine: State<'_, Supervisor>) -> Result<Value, String> {
     let Some(path) = rfd::AsyncFileDialog::new().pick_folder().await else {
         return Ok(Value::Null);
@@ -163,6 +179,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             api,
             save_artifact,
+            save_package,
             import_runs,
             reconnect,
             exit_app

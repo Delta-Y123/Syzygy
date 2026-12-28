@@ -41,6 +41,11 @@ jobs:
       - name: Build and verify unsigned evaluation installer
         shell: pwsh
         run: ./packaging/build.ps1
+      - name: Verify installed desktop and engine
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          ./packaging/check-install.ps1 -Installer $installer.FullName
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Syzygy-Windows-x64-evaluation

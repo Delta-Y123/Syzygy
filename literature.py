@@ -400,7 +400,8 @@ def research(job, task, plan):
         passages, metadata = _extract(paper["id"], source, query)
         evidence[paper["id"]] = (passages, metadata)
         reading_input.append({**paper, "source": metadata, "passages": passages})
-    needs_web = web_ok and not policy.query and any(not passages for passages, _ in evidence.values())
+    needs_web = (web_ok and policy.download and not policy.query
+                 and any(not passages for passages, _ in evidence.values()))
     job.event("literature", "running", "正在按论文段落和方程整理引用及适用条件")
     try:
         digest = job.ask("literature", READ, {

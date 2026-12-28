@@ -30,6 +30,7 @@ def smoke(binary):
             assert call("/api/health")["active"] is None
             assert call("/api/templates")["example"]
             assert call("/api/runs")["runs"] == []
+            assert len(call("/api/projects", b'{"action":"list"}')["device"]) == 64
             assert call("/desktop/shutdown", b"{}")["ok"]
             assert child.wait(10) == 0
         finally:

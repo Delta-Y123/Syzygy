@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/app.css">
   <script src="/transport.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/projects.js" defer></script>
 </head>
 <body>
   <aside class="rail" aria-label="工作台导航">
@@ -18,6 +19,7 @@
       <a class="nav-link" href="#configuration"><span aria-hidden="true">◈</span>模型配置</a>
       <a class="nav-link" href="#monitor"><span aria-hidden="true">↳</span>研究进度</a>
       <a class="nav-link" href="#records"><span aria-hidden="true">▧</span>研究记录</a>
+      <button type="button" id="open-projects" class="nav-link"><span aria-hidden="true">◇</span>项目与课题组</button>
     </div>
     <div class="rail-group history">
       <button type="button" id="import-runs" class="rail-button" hidden>导入旧运行目录</button>
@@ -162,6 +164,32 @@
       <footer>Syzygy <span>·</span> 数学研究平台</footer>
     </div>
   </main>
+  <dialog id="projects" aria-labelledby="project-heading">
+    <header class="card-head">
+      <h2 id="project-heading">项目与课题组</h2>
+      <button type="button" class="button secondary" id="close-projects">返回工作台</button>
+    </header>
+    <div class="project-tools">
+      <select id="project-picker" aria-label="研究项目"></select>
+      <button class="button primary" id="create-project">新建项目</button>
+      <button class="button secondary" id="import-project">导入离线包</button>
+      <input id="project-file" type="file" accept=".json" hidden>
+    </div>
+    <p id="project-notice" role="status"></p>
+    <div id="project-tabs" class="project-tools"></div>
+    <section id="project-view"></section>
+    <footer>本机设备公钥 <code id="device-key"></code></footer>
+  </dialog>
+  <dialog id="project-form" aria-labelledby="form-title">
+    <form>
+      <h2 id="form-title"></h2>
+      <div id="project-fields"></div>
+      <div class="dialog-actions">
+        <button type="button" class="button secondary" id="form-cancel">取消</button>
+        <button class="button primary" id="form-submit">确认</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="exit-dialog">
     <form method="dialog">
       <h2>研究仍在运行</h2>
@@ -184,5 +212,4 @@
   </dialog>
 </body>
 </html>
-
 

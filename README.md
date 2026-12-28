@@ -21,6 +21,26 @@ Syzygy 是一个在本机运行的数学研究工作台。主 Agent 规划研究
 - 导出 PDF 需要本机安装 XeLaTeX、ctex 和模板所用宏包，并将 `xelatex` 加入 PATH。可使用包含这些组件的 TeX Live 环境。
 - 阅读公开 PDF 时可安装 Poppler，并将 `pdftotext` 加入 PATH。公开 HTML 的读取不依赖它。
 
+### Windows 桌面预览
+
+在 GitHub Actions 的 **Windows desktop** 构建记录中下载 `Syzygy-Windows-x64-evaluation`，解压后运行安装器。离线安装包包含 WebView2 运行时。普通用户即可安装。论文 PDF 仍依赖本机 XeLaTeX。研发构建使用 `packaging/build-requirements.txt`、Rust MSVC 工具链和 Tauri CLI 2.9.6，在 Windows 上执行 `./packaging/build.ps1`。
+
+桌面客户端将运行和项目保存在 `%LOCALAPPDATA%\Syzygy\runs`。导入旧档案前先关闭旧服务，再用「导入旧运行目录」选择旧版 `runs`。遇到同 ID 且内容不同的记录时保留现有版本。卸载由安装器清理程序文件，研究记录保留在用户目录。
+
+### 个人项目与课题组预览
+
+浏览器版使用项目功能前先安装 `cryptography`，版本见 `packaging/build-requirements.txt`。桌面预览已随包提供。通过「项目与课题组」新建项目，再关联本机运行。事实页可查看依赖、证明段及核验记录，对比证明段，或将明确选中的事实及前提附到下一次研究任务中。本机关联、恢复记录和凭据不会进入项目包。
+
+需要协作时，请先通过独立渠道核对双方设备公钥。负责人登记成员，以签名项目包发送邀请。对方导入后可根据权限分配或推进任务、回复讨论、提交证明、复核和合并。每次导出会显示完整协作记录。签名校验来源与完整性，敏感包请通过加密渠道传递。撤权在成员收到更新后生效，先前交付的文件仍由持有者保管。
+
+自托管同步默认为关闭。试用时可在主机运行下面的命令，将服务放在 HTTPS 反向代理后。每个服务实例绑定一个项目与一位已核对的负责人。协作服务管理员可访问已上传的协作材料。
+
+```sh
+python -B group_server.py --project PROJECT_ID --owner OWNER_DEVICE_KEY --directory ./projects/relay
+```
+
+在工作台绑定 HTTPS 根地址，手动拉取，再核对成员和待发送记录。上传前会复查服务端权限与版本。成员先通过离线邀请导入项目，再绑定同一地址。服务中断时可继续使用本机项目和离线包。当前预览使用设备公钥身份、手动同步、单项目中继及 16 MiB 交换包，尚无机构账号集成和附件同步。
+
 ```powershell
 git clone https://github.com/Delta-Y123/Syzygy.git
 cd Syzygy
@@ -207,7 +227,7 @@ research_usage.py        从运行记录汇总和比较实际 token 用量
 汇报用说明.md            详细架构、预算及限制
 ```
 
-API Key 在界面中输入。手动输入的密钥仅用于当前服务会话，Windows 默认密钥由本机账户加密保存。`local_credentials.py` 提供读写逻辑，文件中没有预置真实密钥。任务及完成任务所需的上下文会发送到所配置的 API 服务。
+API Key 在界面中输入。手动输入的密钥仅用于当前服务会话，Windows 默认密钥由本机账户加密保存。读取远程模型目录、发送研究上下文、联网检索与下载公开正文分别确认。远程推理许可按次生效，恢复时重新确认。配置回环地址时，请确认本机模型服务自身的联网设置。
 
 ### 网络设置
 

@@ -12,7 +12,7 @@ function Sign-File($Path) {
 }
 
 New-Item -Force -ItemType Directory dist/ui | Out-Null
-Copy-Item index.html,app.js,app.css,transport.js dist/ui
+Copy-Item index.html,app.js,app.css,transport.js,projects.js dist/ui
 python -m PyInstaller --noconfirm --clean --onedir --console --name engine `
     --add-data "templates/论文格式范例.tex:templates" `
     --add-data "examples/kerr_tidal_carter_agent_task.md:examples" `
@@ -26,10 +26,10 @@ Push-Location src-tauri
 try {
     cargo test --locked
     Check-Exit
-    tauri build --no-bundle -- --locked
+    cargo build --release --locked --features custom-protocol
     Check-Exit
     Sign-File target/release/syzygy.exe
-    tauri bundle --bundles nsis
+    tauri.cmd bundle --bundles nsis
     Check-Exit
     $installers = Get-ChildItem target/release/bundle/nsis/*-setup.exe
     if (!$installers) { throw "Installer missing" }

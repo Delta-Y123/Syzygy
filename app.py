@@ -21,6 +21,7 @@ import openai_api
 import local_credentials
 from network_policy import ConsentRequired, NetworkPolicy, loopback, require
 from paths import acquire_writer, import_runs
+from projects import Projects
 
 
 ROOT = Path(__file__).resolve().parent
@@ -38,6 +39,7 @@ STATIC = {
     "/app.css": ("app.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
     "/transport.js": ("transport.js", "text/javascript"),
+    "/projects.js": ("projects.js", "text/javascript"),
 }
 ARTIFACTS = {"paper.tex": "application/x-tex", "paper.pdf": "application/pdf"}
 RUN_URL = re.compile(r"/api/runs/([0-9a-f]{32})(?:/(stop|pause|resume|retry|actor-pause|guidance|files/[^/]+))?")
@@ -120,6 +122,7 @@ class Workshop(ThreadingHTTPServer):
         self.session = session
         self.writer = acquire_writer(runs_dir)
         self.runs_dir = runs_dir
+        self.projects = Projects(runs_dir)
         self.jobs = {}
         self.jobs_lock = Lock()
         try:
@@ -356,11 +359,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_content(status, json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8"),
                           "application/json; charset=utf-8")
 
-    def body(self):
+    def body(self, limit=MAX_BODY):
         if self.headers.get_content_type() != "application/json":
             raise ValueError("请求必须使用 application/json。")
         length = int(self.headers.get("Content-Length", "0"))
-        if not 0 < length <= MAX_BODY:
+        if not 0 < length <= limit:
             raise ValueError("请求内容为空或超出大小限制。")
         data = json.loads(self.rfile.read(length).decode("utf-8"))
         if not isinstance(data, dict):
@@ -422,6 +425,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json(import_runs(data["source"], self.server.runs_dir))
                 Thread(target=self.server.shutdown, daemon=True).start()
                 return self.json({"ok": True})
+            if path == "/api/projects":
+                try:
+                    result = self.server.projects.dispatch(self.body(18 * 1024 * 1024))
+                    return self.json(result)
+                except (KeyError, TypeError, IndexError, RecursionError, AttributeError):
+                    raise ValueError("项目包或操作格式无效。") from None
+                except OSError:
+                    raise ValueError("读写项目或连接协作服务失败。") from None
             if path == "/api/models":
                 data = self.body()
                 base = openai_api.normalize_base(data.get("base_url"))

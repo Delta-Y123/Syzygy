@@ -1228,6 +1228,13 @@ $("delete-history").addEventListener("click", () => {
   $("delete-history-summary").textContent =
     "将永久删除 " + selectedHistory.size + " 条运行及其本地记录、文献笔记与论文文件。";
   $("delete-history-dialog").showModal();
+  const selection = [...selectedHistory];
+  request("/api/projects", {action: "references"}).then(({references}) => {
+    const count = selection.filter(id => references?.[id]).length;
+    if (count && $("delete-history-dialog").open) {
+      $("delete-history-summary").textContent += " 其中 " + count + " 条被项目引用，删除后将无法追溯原稿。";
+    }
+  }).catch(() => {});
 });
 
 $("cancel-history-delete").addEventListener("click", () => $("delete-history-dialog").close());

@@ -6,6 +6,7 @@ use std::{
     path::PathBuf,
     process::{Child, Command, Stdio},
     ptr::null,
+    sync::atomic::{AtomicUsize, Ordering},
     sync::{mpsc, Mutex},
     thread,
     time::Duration,
@@ -135,6 +136,7 @@ fn start(exe: &PathBuf) -> Result<Engine, String> {
 pub struct Supervisor {
     path: PathBuf,
     process: Mutex<Engine>,
+    restarts: AtomicUsize,
 }
 
 impl Supervisor {
@@ -143,6 +145,7 @@ impl Supervisor {
         Ok(Self {
             path,
             process: Mutex::new(engine),
+            restarts: AtomicUsize::new(0),
         })
     }
 
@@ -160,6 +163,9 @@ impl Supervisor {
             .is_none()
         {
             return Ok(false);
+        }
+        if self.restarts.fetch_add(1, Ordering::Relaxed) >= 2 {
+            return Err("服务已多次退出，请重新打开工作台。".into());
         }
         *process = start(&self.path)?;
         Ok(true)

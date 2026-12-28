@@ -226,7 +226,7 @@ async function main() {
     const paused = await evaluate("({help:document.getElementById('pause-help').textContent, enabled:!document.getElementById('resume-run').disabled, rounds:document.getElementById('actor-list').textContent,calls:testCalls.slice()})");
     if (!paused.enabled || paused.calls.join() !== 'pause' || !paused.rounds.includes('第 2 轮')) throw Error(JSON.stringify(paused));
     await cdp('Page.reload');
-    await until("document.getElementById('run-status').dataset.status==='paused' && !document.getElementById('resume-run').hidden");
+    await until("document.getElementById('run-status')?.dataset.status==='paused' && !document.getElementById('resume-run').hidden");
     await cdp('Page.bringToFront');
     const screenshot = path.join(os.tmpdir(), 'research-agent-pause-ui.png');
     const shot = await cdp('Page.captureScreenshot', {captureBeyondViewport: true});
