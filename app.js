@@ -1,6 +1,7 @@
 "use strict";
 
 window.addEventListener("beforeunload", (event) => {
+  if (window.__TAURI__) return;
   event.preventDefault();
   event.returnValue = "关闭界面?系统可能中断。";
 });
@@ -125,14 +126,21 @@ function notify(message = "", isError = false) {
 }
 
 async function request(path, payload) {
+  if (payload && (path === "/api/runs" || /\/(resume|retry)$/.test(path))) {
+    payload = {...payload, online_search: $("online-search").checked,
+      search_query: $("search-query").value, download_sources: $("download-sources").checked};
+  }
   const options = payload === undefined ? {} : {
     method: "POST",
     headers: {"Content-Type": "application/json"},
     body: JSON.stringify(payload),
   };
-  const response = await fetch(path, {...options, cache: "no-store"});
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "本地服务请求失败 (" + response.status + ")");
+  const {status, data} = await transport(path, payload, options);
+  if (status === 403 && data.scope && data.destination && !payload?.grants?.[data.scope]) {
+    if (!window.confirm(data.error + "\n\n" + data.destination)) throw new Error("已取消外发。");
+    return request(path, {...payload, grants: {...payload.grants, [data.scope]: data.destination}});
+  }
+  if (status >= 400) throw new Error(data.error || "本地服务请求失败 (" + status + ")");
   return data;
 }
 
@@ -772,7 +780,8 @@ function formatTime(value, full = false) {
 function renderEvent(event) {
   const row = node("li", "event-row");
   row.dataset.status = event.status || "";
-  const actor = actorDisplayName(event.actor || "system", event.label);
+  const actor = event.label?.startsWith("整体审查") ? event.label
+    : actorDisplayName(event.actor || "system", event.label);
   const content = node("div");
   content.append(node("p", null, verdictMessage(event)));
   const submission = event.submission;
@@ -929,6 +938,14 @@ function renderRecords(data) {
       const link = node("a", "button secondary download", "↓ " + filename);
       link.href = "/api/runs/" + encodeURIComponent(runId) + "/files/" + encodeURIComponent(filename);
       link.download = filename;
+      if (window.__TAURI__) {
+        const id = runId;
+        link.onclick = (event) => {
+          event.preventDefault();
+          window.__TAURI__.core.invoke("save_artifact", {id, name: filename})
+            .catch(error => notify(String(error), true));
+        };
+      }
       result.push(link);
     }
     if (data.paper?.draft) result.unshift(node("p", "empty", "这是阶段草稿，正式结果取决于独立核验。"));

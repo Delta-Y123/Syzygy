@@ -481,7 +481,8 @@ class ResumeTests(LocalJobTestCase):
         with app.Workshop(0, self.root) as server, patch("openai_api.respond", side_effect=self.fake):
             http = Thread(target=server.serve_forever, daemon=True)
             http.start()
-            response = post(server, "resume", {"base_url": "https://example.com/v1", "api_key": "fake-key-12345"})
+            response = post(server, "resume", {"base_url": "https://example.com/v1", "api_key": "fake-key-12345",
+                                                "grants": {"model": "https://example.com/v1"}})
             self.assertEqual(response["id"], job.id)
             self.wait(server.jobs[job.id].finished)
             state = server.get_state(job.id)
