@@ -1,5 +1,6 @@
 """Serve the research workspace on this computer."""
 import argparse
+import hashlib
 import hmac
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -23,6 +24,12 @@ from paths import acquire_writer, import_runs
 
 
 ROOT = Path(__file__).resolve().parent
+
+
+def workspace_id(directory):
+    return hashlib.sha256(str(directory.resolve()).encode("utf-8")).hexdigest()
+
+
 SERVICE_VERSION = "2026.12.12.research-records.1"
 MAX_BODY = 2 * 1024 * 1024
 STATIC = {
@@ -379,7 +386,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/health":
                 job = self.server.active()
                 return self.json({"service": "research-agent", "version": SERVICE_VERSION,
-                                  "protocol": 1, "active": job.id if job else None})
+                                  "protocol": 1, "workspace": workspace_id(self.server.runs_dir),
+                                  "active": job.id if job else None})
             if path == "/api/runs":
                 return self.json({"runs": self.server.history(), "history_management": True})
             match = RUN_URL.fullmatch(path)
@@ -494,7 +502,8 @@ def main():
                 existing = json.load(response)
         except (OSError, ValueError):
             existing = {}
-        if existing.get("service") == "research-agent" and existing.get("version") == SERVICE_VERSION:
+        if (existing.get("service") == "research-agent" and existing.get("version") == SERVICE_VERSION
+                and existing.get("workspace") == workspace_id(options.runs_dir)):
             webbrowser.open(url)
             return
         parser.exit(1, f"端口 {options.port} 已被占用。请关闭占用该端口的旧服务后重启。\n")
