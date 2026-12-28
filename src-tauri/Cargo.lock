@@ -3111,6 +3111,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
+ "tempfile",
  "ureq",
  "uuid",
  "windows-sys 0.59.0",

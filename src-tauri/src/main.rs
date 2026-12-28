@@ -80,9 +80,36 @@ async fn save_artifact(
     if response.status() != 200 {
         return Err("文件不可用".into());
     }
-    let mut file = std::fs::File::create(path.path()).map_err(|e| e.to_string())?;
-    std::io::copy(&mut response.into_reader(), &mut file).map_err(|e| e.to_string())?;
+    let length = response
+        .header("Content-Length")
+        .and_then(|s| s.parse::<u64>().ok())
+        .ok_or("缺少文件大小")?;
+    save_copy(path.path(), response.into_reader(), length)
+}
+
+fn save_copy(
+    path: &std::path::Path,
+    mut source: impl std::io::Read,
+    length: u64,
+) -> Result<(), String> {
+    let mut file = tempfile::NamedTempFile::new_in(path.parent().ok_or("无效路径")?)
+        .map_err(|e| e.to_string())?;
+    let copied = std::io::copy(&mut source, &mut file).map_err(|e| e.to_string())?;
+    if copied != length {
+        return Err("文件传输不完整".into());
+    }
+    file.as_file().sync_all().map_err(|e| e.to_string())?;
+    file.persist(path).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[test]
+fn partial_copy_keeps_previous_artifact() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("paper.tex");
+    std::fs::write(&path, b"old").unwrap();
+    assert!(save_copy(&path, &b"cut"[..], 10).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), b"old");
 }
 
 #[tauri::command]
