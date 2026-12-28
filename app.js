@@ -126,7 +126,7 @@ function notify(message = "", isError = false) {
 }
 
 async function request(path, payload) {
-  if (payload && (path === "/api/runs" || /\/(resume|retry)$/.test(path))) {
+  if (payload && !payload.grants && (path === "/api/runs" || /\/(resume|retry)$/.test(path))) {
     payload = {...payload, online_search: $("online-search").checked,
       search_query: $("search-query").value, download_sources: $("download-sources").checked};
   }

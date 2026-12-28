@@ -69,6 +69,11 @@ class PlatformTests(unittest.TestCase):
             NetworkPolicy.for_run({"online_search": True}, "http://localhost", None, {})
 
     def test_limited_search_excludes_private_context(self):
+        url = "http://localhost"
+        request = {"online_search": True, "search_query": "public", "grants": {"search:public": url}}
+        self.assertEqual(NetworkPolicy.for_run(request, url, None, {}).query, "public")
+        with self.assertRaises(ConsentRequired):
+            NetworkPolicy.for_run({**request, "search_query": ""}, url, None, {})
         job = Mock(network=NetworkPolicy(True, False, "public"))
         job.ask.return_value = {"_web_searched": True}
         literature.research(job, "private", {"search_questions": ["confidential"]})

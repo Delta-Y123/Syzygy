@@ -46,7 +46,8 @@ class NetworkPolicy:
         query = query.strip()
         if online:
             route = search["base"] if search else base
-            require(body, "search", route, "允许文献模型联网检索吗？\n" + (
+            scope = "search:" + query if query else "search"
+            require(body, scope, route, "允许文献模型联网检索吗？\n" + (
                 f"仅提供指定检索词：{query}" if query else
                 "将发送任务、研究问题、文献及阅读上下文。检索服务可将查询交给外部网站。"))
         download = body.get("download_sources") is True
