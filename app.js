@@ -1300,7 +1300,7 @@ async function startRun() {
     configuration[role] = {model, effort: $("effort-" + role).value};
   }
   const searchModel = searchPicker.value;
-  if (!searchModel && ($("search-base").value.trim() || $("search-key").value.trim())) {
+  if ($("online-search").checked && !searchModel && ($("search-base").value.trim() || $("search-key").value.trim())) {
     notify("请先识别并选择检索模型，或清空独立检索配置以沿用主 API。", true);
     $("fetch-search-models").focus();
     return;

@@ -70,7 +70,7 @@ def search_route(value):
 def config(body):
     base = openai_api.normalize_base(body.get("base_url"))
     key = validate_key(body.get("api_key"), base)
-    search = search_route(body.get("search"))
+    search = search_route(body.get("search")) if body.get("online_search") is True else None
     task = body.get("task")
     if not isinstance(task, str) or not task.strip():
         raise ValueError("请导入或填写任务书。")
@@ -282,7 +282,7 @@ class Workshop(ThreadingHTTPServer):
                 supplied_base = openai_api.normalize_base(body.get("base_url"))
                 token = body.get("api_key") if supplied_base == base and body.get("api_key") else local_credentials.SAVED_TOKEN
                 key = validate_key(token, base)
-                search = saved.get("search")
+                search = saved.get("search") if body.get("online_search") is True else None
                 if search:
                     supplied = body.get("search") or {}
                     search_base = search.get("base", search.get("base_url"))
