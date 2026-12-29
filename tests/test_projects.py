@@ -128,13 +128,21 @@ class ProjectTests(unittest.TestCase):
                 self.assertEqual(sync(self.b, approval=sync(self.b)["approval"])["sent"], 1)
                 self.assertEqual(sync(self.a)["added"], 1)
                 self.enroll("removed")
+                self.send(self.a, self.b)
+                # The offline revocation must still prevent sending to a stale relay.
+                with self.assertRaisesRegex(ValueError, "撤权"):
+                    sync(self.b, approval=approval)
                 sync(self.a, approval=sync(self.a)["approval"])
                 with self.assertRaises(ValueError):
                     sync(self.b, approval=approval)
+                self.enroll("reviewer")
+                sync(self.a, approval=sync(self.a)["approval"])
+                self.assertEqual(sync(self.b)["added"], 1)
+                self.assertEqual(self.call(self.b, "view")["members"][self.member]["role"], "reviewer")
                 self.call(self.a, "disconnect")
                 with self.assertRaises(ValueError):
                     sync(self.a)
             finally:
                 relay.shutdown()
                 thread.join()
-        self.assertEqual(len(self.call(self.a, "view")["events"]), 7)
+        self.assertEqual(len(self.call(self.a, "view")["events"]), 8)

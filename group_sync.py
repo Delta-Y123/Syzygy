@@ -62,9 +62,6 @@ def synchronize(db, key, timeline, request):
     if request["action"] == "disconnect":
         db.execute("DELETE FROM bindings WHERE project=?", (project,))
         return {"ok": True}
-    if request["action"] == "sync" and timeline.members.get(public_id(key), {}).get("role") not in (
-            "owner", "researcher", "reviewer", "reader"):
-        raise ValueError("当前设备已撤权。")
     url = endpoint(request["url"])
     if request["action"] == "bind":
         db.execute("INSERT OR REPLACE INTO bindings VALUES (?,?,0)", (project, url))
@@ -79,6 +76,10 @@ def synchronize(db, key, timeline, request):
         store(db, added)
     else:
         added = []
+    # An offline revocation may have been superseded by a signed reinstatement.
+    role = timeline.members.get(public_id(key), {}).get("role")
+    if role not in ("owner", "researcher", "reviewer", "reader"):
+        raise ValueError("当前设备已撤权。")
     cursor = packet["cursor"]
     pending, blocked = eligible_events(timeline, packet["ids"])
     approval = digest([url, project, packet["ids"], pending])
