@@ -166,8 +166,12 @@
           await form("证明段变化", [], diff.join("\n\n") || "证明段相同", "关闭");
         }), button("加入任务书", async () => {
           const proof = await api("preview", {ref});
+          const task = $("task-text").value + "\n\n## 待复核的参考材料\n" + JSON.stringify(proof, null, 2);
+          if (new TextEncoder().encode(task).length > 180000) {
+            throw Error("加入证明及依赖后任务书将超过 180 KB，请先缩短任务书或选择较小的证明。");
+          }
           if (!await form("将选定证明与依赖附到当前任务书", [], proof, "附加材料")) return;
-          $("task-text").value += "\n\n## 待复核的参考材料\n" + JSON.stringify(proof, null, 2);
+          $("task-text").value = task;
           updateCount();
           dialog.close();
         }), button("提议共享", async () => {
