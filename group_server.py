@@ -1,7 +1,7 @@
 """Single-project relay, intended for deployment behind a TLS reverse proxy."""
 import argparse
 from contextlib import closing
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
@@ -49,11 +49,14 @@ def process(db, project, owner, request):
 
 
 class Relay(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(15)
+
     def log_message(self, *args):
         pass
 
     def do_POST(self):
-        self.connection.settimeout(15)
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if self.path != "/exchange" or not 0 < size <= MAX_PACKET:
@@ -76,7 +79,7 @@ class Relay(BaseHTTPRequestHandler):
 def server(directory, port, project, owner):
     if not re.fullmatch("[a-f0-9]{64}", owner):
         raise ValueError("Invalid owner public key")
-    relay = HTTPServer(("127.0.0.1", port), Relay)
+    relay = ThreadingHTTPServer(("127.0.0.1", port), Relay)
     relay.project, relay.owner = identifier(project), owner
     relay.directory = directory
     return relay
