@@ -286,6 +286,9 @@
       await refresh();
     }
     notice.textContent = "已发送 " + result.sent + " 条，本地待发送 " + result.pending.length + " 条。";
+    if (result.blocked.length) {
+      notice.textContent += " 因权限或依赖变化保留在本机的版本：" + result.blocked.map(short).join("、");
+    }
   }
   function exchange() {
     view.append(node("h3", "", "离线交换"), paragraph("项目包包含已签署的协作记录。请通过课题组认可的加密渠道交付。"),

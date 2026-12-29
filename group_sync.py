@@ -6,7 +6,7 @@ from urllib.request import build_opener, ProxyHandler, Request
 from urllib.error import HTTPError
 from uuid import uuid4
 
-from collab import canonical, digest, public_id
+from collab import Timeline, canonical, digest, public_id
 from network_policy import loopback
 from openai_api import NoRedirect
 from projects import store
@@ -41,11 +41,30 @@ def exchange(url, key, project, events, cursor):
     return json.loads(result)
 
 
+def eligible_events(timeline, remote_ids):
+    """Replay the outbox against the relay's current permissions, retaining blocked drafts locally."""
+    replica = Timeline(timeline.project, (timeline.events[uid] for uid in remote_ids))
+    pending, blocked = [], []
+    for uid, event in timeline.events.items():
+        if uid in replica.events:
+            continue
+        try:
+            replica.accept(event)
+        except (ValueError, KeyError):
+            blocked.append(uid)
+        else:
+            pending.append(event)
+    return pending, blocked
+
+
 def synchronize(db, key, timeline, request):
     project = timeline.project
     if request["action"] == "disconnect":
         db.execute("DELETE FROM bindings WHERE project=?", (project,))
         return {"ok": True}
+    if request["action"] == "sync" and timeline.members.get(public_id(key), {}).get("role") not in (
+            "owner", "researcher", "reviewer", "reader"):
+        raise ValueError("当前设备已撤权。")
     url = endpoint(request["url"])
     if request["action"] == "bind":
         db.execute("INSERT OR REPLACE INTO bindings VALUES (?,?,0)", (project, url))
@@ -61,8 +80,7 @@ def synchronize(db, key, timeline, request):
     else:
         added = []
     cursor = packet["cursor"]
-    remote = set(packet["ids"])
-    pending = [event for uid, event in timeline.events.items() if uid not in remote]
+    pending, blocked = eligible_events(timeline, packet["ids"])
     approval = digest([url, project, packet["ids"], pending])
     sent = 0
     if pending and request.get("approval") == approval:
@@ -73,4 +91,4 @@ def synchronize(db, key, timeline, request):
         sent = len(pending)
         pending = []
     db.execute("UPDATE bindings SET cursor=? WHERE project=?", (cursor, project))
-    return {"added": len(added), "sent": sent, "pending": pending, "approval": approval}
+    return {"added": len(added), "sent": sent, "pending": pending, "blocked": blocked, "approval": approval}

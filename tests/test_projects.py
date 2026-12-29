@@ -120,6 +120,13 @@ class ProjectTests(unittest.TestCase):
                 self.assertEqual(sync(self.b, approval=approval)["sent"], 0)
                 self.assertEqual(sync(self.b, approval=sync(self.b)["approval"])["sent"], 2)
                 self.assertEqual(sync(self.a)["added"], 2)
+                draft = self.post(self.b, "proof", text="草稿", anchor="T", facts=[])
+                self.enroll("reviewer")
+                sync(self.a, approval=sync(self.a)["approval"])
+                self.assertEqual(sync(self.b)["blocked"], [draft])
+                self.post(self.b, "discussion", text="新意见", anchor="P", state="讨论")
+                self.assertEqual(sync(self.b, approval=sync(self.b)["approval"])["sent"], 1)
+                self.assertEqual(sync(self.a)["added"], 1)
                 self.enroll("removed")
                 sync(self.a, approval=sync(self.a)["approval"])
                 with self.assertRaises(ValueError):
@@ -130,4 +137,4 @@ class ProjectTests(unittest.TestCase):
             finally:
                 relay.shutdown()
                 thread.join()
-        self.assertEqual(len(self.call(self.a, "view")["events"]), 5)
+        self.assertEqual(len(self.call(self.a, "view")["events"]), 7)
