@@ -8,7 +8,8 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from app import Workshop
+from app import Workshop, config
+from engine import Job, ROLES
 import literature
 from network_policy import ConsentRequired, NetworkPolicy
 import openai_api
@@ -67,6 +68,14 @@ class PlatformTests(unittest.TestCase):
                 NetworkPolicy.for_run({}, url, None, {})
         with self.assertRaises(ConsentRequired):
             NetworkPolicy.for_run({"online_search": True}, "http://localhost", None, {})
+
+    def test_offline_launch_keeps_search_route_without_credentials(self):
+        options = config({"task": "test", "api_key": "fake-key-12345", "base_url": "http://localhost",
+                          "roles": {role: {"model": "fake"} for role in ROLES},
+                          "search": {"base_url": "https://search.example", "model": "search-only"}})
+        job = Job(self.root, *options)
+        saved = json.loads((job.path / "settings.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["search"], {"base": "https://search.example/v1", "model": "search-only", "effort": ""})
 
     def test_limited_search_excludes_private_context(self):
         url = "http://localhost"

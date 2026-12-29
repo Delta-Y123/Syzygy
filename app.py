@@ -58,7 +58,7 @@ def validate_key(value, base):
     return value
 
 
-def search_route(value):
+def search_route(value, *, online=True):
     """Optional separate endpoint for the literature role's web searches."""
     if value in (None, "", False) or (isinstance(value, dict) and not any(value.values())):
         return None
@@ -72,14 +72,14 @@ def search_route(value):
         raise ValueError("请检查检索 API 的推理模式。")
     base = openai_api.normalize_base(value.get("base_url"))
     return {"base": base,
-            "key": validate_key(value.get("api_key"), base),
+            "key": validate_key(value.get("api_key"), base) if online else None,
             "model": model, "effort": effort}
 
 
 def config(body):
     base = openai_api.normalize_base(body.get("base_url"))
     key = validate_key(body.get("api_key"), base)
-    search = search_route(body.get("search")) if body.get("online_search") is True else None
+    search = search_route(body.get("search"), online=body.get("online_search") is True)
     task = body.get("task")
     if not isinstance(task, str) or not task.strip():
         raise ValueError("请导入或填写任务书。")
