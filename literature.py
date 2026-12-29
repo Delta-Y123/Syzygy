@@ -331,23 +331,29 @@ def _extract(paper_id, source, questions):
 
 def research(job, task, plan):
     """Discover sources and return a JSON-ready literature digest."""
+    policy = job.network
+    if not policy.search and not policy.download:
+        job.event("literature", "done", "本次运行未授权联网检索或正文下载。")
+        return {"papers": [], "synthesis": "", "sources": [], "web_search": False,
+                "web_search_used": False, "search_summary": "本次运行已跳过联网文献步骤。"}
     job.event("literature", "running", "正在检索公开论文并定位可访问正文")
     questions = plan.get("search_questions") or []
     if not isinstance(questions, list):
         questions = []
     # True only while the endpoint actually offers the search tool. A model that
     # simply chooses not to search does not clear it.
-    web_ok = True
+    web_ok = policy.search
+    search_input = ({"questions": [policy.query]} if policy.query else
+                    {"task": task, "questions": questions})
     try:
-        discovery = job.ask("literature", DISCOVER, {"task": task, "questions": questions},
-                            web=True, limit=5500)
+        discovery = job.ask("literature", DISCOVER, search_input,
+                            web=True, limit=5500) if policy.search else {}
     except openai_api.WebUnavailable as error:
         web_ok = False
         job.event("literature", "running", f"所选接口拒绝了模型检索工具，尝试用已有链接查阅。{error}")
-        discovery = job.ask("literature", DISCOVER, {"task": task, "questions": questions},
-                            limit=5500)
-    if not discovery.get("_web_searched"):
-        query = next((_small(q, 128) for q in questions if _small(q, 128)), _small(plan.get("target"), 128))
+        discovery = job.ask("literature", DISCOVER, search_input, limit=5500)
+    if policy.search and not discovery.get("_web_searched"):
+        query = policy.query or next((_small(q, 128) for q in questions if _small(q, 128)), _small(plan.get("target"), 128))
         try:
             hits = job.literature_search(query)
         except openai_api.APIError as error:
@@ -369,7 +375,7 @@ def research(job, task, plan):
         elif web_ok:
             detail = "工具调用失败" if discovery.get("_web_failed") else "模型本轮未发起网页检索"
             job.event("literature", "running", f"{detail}，来源取自任务书链接与已取得的证据。")
-    else:
+    elif policy.search:
         job.event("literature", "running", f"网页检索已执行，取得 {len(_source_urls(discovery))} 条来源链接。")
     papers = _candidates(discovery, task)
     if not papers:
@@ -382,10 +388,10 @@ def research(job, task, plan):
     arxiv = list(dict.fromkeys(p["arxiv_id"] for p in papers if p["arxiv_id"]))[:5]
     def retrieve_sources():
         return job.retrieve_public_sources(arxiv, _retrieve)
-    retrieved = job.cached_local("literature", ["source-text", arxiv], retrieve_sources)
+    retrieved = job.cached_local("literature", ["source-text", arxiv], retrieve_sources) if policy.download else {}
     query = f"{questions}\n{str(task)[:12000]}"
     official = job.cached_local("literature", ["arxiv-metadata", arxiv], lambda:
-                                job.retrieve_public_sources(arxiv, _retrieve_metadata))
+                                job.retrieve_public_sources(arxiv, _retrieve_metadata)) if policy.download else {}
     reading_input = []
     evidence = {}
     for paper in papers:
@@ -394,7 +400,8 @@ def research(job, task, plan):
         passages, metadata = _extract(paper["id"], source, query)
         evidence[paper["id"]] = (passages, metadata)
         reading_input.append({**paper, "source": metadata, "passages": passages})
-    needs_web = web_ok and any(not passages for passages, _ in evidence.values())
+    needs_web = (web_ok and policy.download and not policy.query
+                 and any(not passages for passages, _ in evidence.values()))
     job.event("literature", "running", "正在按论文段落和方程整理引用及适用条件")
     try:
         digest = job.ask("literature", READ, {

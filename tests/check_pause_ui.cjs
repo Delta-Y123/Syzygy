@@ -226,11 +226,16 @@ async function main() {
     const paused = await evaluate("({help:document.getElementById('pause-help').textContent, enabled:!document.getElementById('resume-run').disabled, rounds:document.getElementById('actor-list').textContent,calls:testCalls.slice()})");
     if (!paused.enabled || paused.calls.join() !== 'pause' || !paused.rounds.includes('第 2 轮')) throw Error(JSON.stringify(paused));
     await cdp('Page.reload');
-    await until("document.getElementById('run-status').dataset.status==='paused' && !document.getElementById('resume-run').hidden");
-    await cdp('Page.bringToFront');
-    const screenshot = path.join(os.tmpdir(), 'research-agent-pause-ui.png');
-    const shot = await cdp('Page.captureScreenshot', {captureBeyondViewport: true});
-    fs.writeFileSync(screenshot, Buffer.from(shot.data, 'base64'));
+    // Page.reload may return while the old paused document is still visible.
+    await until("window.testCalls?.length===0 && document.readyState==='complete' && document.getElementById('run-status')?.dataset.status==='paused' && !document.getElementById('resume-run').hidden");
+    async function screenshotIfRequested(name) {
+      if (process.env.CI) return null;
+      const file = path.join(os.tmpdir(), name);
+      const shot = await cdp('Page.captureScreenshot', {captureBeyondViewport: true});
+      fs.writeFileSync(file, Buffer.from(shot.data, 'base64'));
+      return file;
+    }
+    const screenshot = await screenshotIfRequested('research-agent-pause-ui.png');
     await evaluate("document.getElementById('resume-run').click()");
     await until("document.getElementById('run-status').dataset.status==='running' && !document.getElementById('pause-run').hidden");
     const calls = await evaluate('testCalls.slice()');
@@ -247,9 +252,7 @@ async function main() {
     if (!await evaluate("[...document.querySelectorAll('.actor')].find(card=>card.querySelector('header strong').textContent==='主Agent').querySelectorAll('.main-review-line .actor-retry').length===2")) {
       throw Error('Each failed planning task needs its own retry action within the main card');
     }
-    const planningScreenshot = path.join(os.tmpdir(), 'research-agent-grouped-planning-ui.png');
-    const planningShot = await cdp('Page.captureScreenshot', {captureBeyondViewport: true});
-    fs.writeFileSync(planningScreenshot, Buffer.from(planningShot.data, 'base64'));
+    const planningScreenshot = await screenshotIfRequested('research-agent-grouped-planning-ui.png');
     await evaluate("document.querySelector('.main-review-line .actor-retry').click()");
     await until("document.querySelectorAll('.actor-retry').length===10");
     if (!await evaluate("[...document.querySelectorAll('.main-review-line')].find(line=>line.textContent.includes('Worker 2')).querySelector('.actor-retry')!==null")) {

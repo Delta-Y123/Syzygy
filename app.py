@@ -1,5 +1,7 @@
 """Serve the research workspace on this computer."""
 import argparse
+import hashlib
+import hmac
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -17,9 +19,18 @@ from engine import (DEFAULT_WORKER_OUTPUT, EFFORTS, Job, MAX_WORKER_OUTPUT, MIN_
                     guidance_available, now, read_json)
 import openai_api
 import local_credentials
+from network_policy import ConsentRequired, NetworkPolicy, loopback, require
+from paths import acquire_writer, import_runs
+from projects import Projects
 
 
 ROOT = Path(__file__).resolve().parent
+
+
+def workspace_id(directory):
+    return hashlib.sha256(str(directory.resolve()).encode("utf-8")).hexdigest()
+
+
 SERVICE_VERSION = "2026.12.12.research-records.1"
 MAX_BODY = 2 * 1024 * 1024
 STATIC = {
@@ -27,6 +38,8 @@ STATIC = {
     "/index.html": ("index.html", "text/html"),
     "/app.css": ("app.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/transport.js": ("transport.js", "text/javascript"),
+    "/projects.js": ("projects.js", "text/javascript"),
 }
 ARTIFACTS = {"paper.tex": "application/x-tex", "paper.pdf": "application/pdf"}
 RUN_URL = re.compile(r"/api/runs/([0-9a-f]{32})(?:/(stop|pause|resume|retry|actor-pause|guidance|files/[^/]+))?")
@@ -45,7 +58,7 @@ def validate_key(value, base):
     return value
 
 
-def search_route(value):
+def search_route(value, *, online=True):
     """Optional separate endpoint for the literature role's web searches."""
     if value in (None, "", False) or (isinstance(value, dict) and not any(value.values())):
         return None
@@ -59,14 +72,14 @@ def search_route(value):
         raise ValueError("请检查检索 API 的推理模式。")
     base = openai_api.normalize_base(value.get("base_url"))
     return {"base": base,
-            "key": validate_key(value.get("api_key"), base),
+            "key": validate_key(value.get("api_key"), base) if online else None,
             "model": model, "effort": effort}
 
 
 def config(body):
     base = openai_api.normalize_base(body.get("base_url"))
     key = validate_key(body.get("api_key"), base)
-    search = search_route(body.get("search"))
+    search = search_route(body.get("search"), online=body.get("online_search") is True)
     task = body.get("task")
     if not isinstance(task, str) or not task.strip():
         raise ValueError("请导入或填写任务书。")
@@ -105,11 +118,26 @@ class Workshop(ThreadingHTTPServer):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         super().server_bind()
 
-    def __init__(self, port, runs_dir):
+    def __init__(self, port, runs_dir, session=None):
+        self.session = session
+        self.writer = acquire_writer(runs_dir)
         self.runs_dir = runs_dir
+        self.projects = Projects(runs_dir)
         self.jobs = {}
         self.jobs_lock = Lock()
-        super().__init__(("127.0.0.1", port), Handler)
+        try:
+            super().__init__(("127.0.0.1", port), Handler)
+        except BaseException:
+            self.writer.close()
+            raise
+
+    def server_close(self):
+        super().server_close()
+        self.writer.close()
+
+    def active(self):
+        with self.jobs_lock:
+            return next((job for job in self.jobs.values() if not job.finished.is_set()), None)
 
     def get_state(self, run_id, after=0):
         with self.jobs_lock:
@@ -232,12 +260,18 @@ class Workshop(ThreadingHTTPServer):
         with self.jobs_lock:
             if any(not job.finished.is_set() for job in self.jobs.values()):
                 raise ValueError("已有研究正在运行。请先停止当前运行，或等待完成。")
-            job = Job(self.runs_dir, *config(body))
+            options = config(body)
+            policy = NetworkPolicy.for_run(body, options[4], options[5], options[1])
+            job = Job(self.runs_dir, *options)
+            job.network = policy
             self.jobs[job.id] = job
         Thread(target=job.run, name=f"run-{job.id[:8]}", daemon=True).start()
         return job.id
 
     def resume(self, run_id, body, retry_actor=None, retry_token=None):
+        if (retry_actor == "literature" and body.get("online_search") is not True
+                and body.get("download_sources") is not True):
+            raise ValueError("请先选择联网检索或下载正文，再重试文献任务。")
         with self.jobs_lock:
             if any(not job.finished.is_set() for job in self.jobs.values()):
                 raise ValueError("还有研究正在运行或保存。请等到已暂停后再继续。")
@@ -261,7 +295,7 @@ class Workshop(ThreadingHTTPServer):
                 supplied_base = openai_api.normalize_base(body.get("base_url"))
                 token = body.get("api_key") if supplied_base == base and body.get("api_key") else local_credentials.SAVED_TOKEN
                 key = validate_key(token, base)
-                search = saved.get("search")
+                search = saved.get("search") if body.get("online_search") is True else None
                 if search:
                     supplied = body.get("search") or {}
                     search_base = search.get("base", search.get("base_url"))
@@ -269,7 +303,9 @@ class Workshop(ThreadingHTTPServer):
                              and openai_api.normalize_base(supplied["base_url"]) == search_base
                              and supplied.get("api_key") else local_credentials.SAVED_TOKEN)
                     search = {**search, "base": search_base, "key": validate_key(token, search_base)}
+            policy = NetworkPolicy.for_run(body, base, search, saved["roles"])
             job = Job.restore(path, saved, key, search, retry_actor=retry_actor, retry_token=retry_token)
+            job.network = policy
             self.jobs[run_id] = job
         Thread(target=job.run, name=f"run-{job.id[:8]}", daemon=True).start()
         return job.id
@@ -296,6 +332,9 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def allowed(self):
+        if self.server.session and not hmac.compare_digest(
+                self.headers.get("X-Syzygy-Session", "").encode(), self.server.session.encode()):
+            return False
         host = self.headers.get("Host")
         accepted = {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
         origin = self.headers.get("Origin")
@@ -320,11 +359,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_content(status, json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8"),
                           "application/json; charset=utf-8")
 
-    def body(self):
+    def body(self, limit=MAX_BODY):
         if self.headers.get_content_type() != "application/json":
             raise ValueError("请求必须使用 application/json。")
         length = int(self.headers.get("Content-Length", "0"))
-        if not 0 < length <= MAX_BODY:
+        if not 0 < length <= limit:
             raise ValueError("请求内容为空或超出大小限制。")
         data = json.loads(self.rfile.read(length).decode("utf-8"))
         if not isinstance(data, dict):
@@ -337,7 +376,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": "请通过本机应用地址打开。"}, 403)
             url = urlsplit(self.path)
             path = url.path
-            if path in STATIC:
+            if path in STATIC and not self.server.session:
                 file, media_type = STATIC[path]
                 return self.send_content(200, (ROOT / file).read_bytes(), media_type + "; charset=utf-8")
             if path == "/api/templates":
@@ -348,7 +387,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/default-connections":
                 return self.json(local_credentials.public_defaults())
             if path == "/api/health":
-                return self.json({"service": "research-agent", "version": SERVICE_VERSION})
+                job = self.server.active()
+                return self.json({"service": "research-agent", "version": SERVICE_VERSION,
+                                  "protocol": 1, "workspace": workspace_id(self.server.runs_dir),
+                                  "active": job.id if job else None})
             if path == "/api/runs":
                 return self.json({"runs": self.server.history(), "history_management": True})
             match = RUN_URL.fullmatch(path)
@@ -375,6 +417,22 @@ class Handler(BaseHTTPRequestHandler):
             if not self.allowed():
                 return self.json({"error": "请通过本机应用地址打开。"}, 403)
             path = urlsplit(self.path).path
+            if self.server.session and path in ("/desktop/shutdown", "/desktop/import"):
+                data = self.body()
+                if self.server.active():
+                    raise ValueError("请先暂停研究并等待保存完成。")
+                if path == "/desktop/import":
+                    return self.json(import_runs(data["source"], self.server.runs_dir))
+                Thread(target=self.server.shutdown, daemon=True).start()
+                return self.json({"ok": True})
+            if path == "/api/projects":
+                try:
+                    result = self.server.projects.dispatch(self.body(18 * 1024 * 1024))
+                    return self.json(result)
+                except (KeyError, TypeError, IndexError, RecursionError, AttributeError):
+                    raise ValueError("项目包或操作格式无效。") from None
+                except OSError:
+                    raise ValueError("读写项目或连接协作服务失败。") from None
             if path == "/api/models":
                 data = self.body()
                 base = openai_api.normalize_base(data.get("base_url"))
@@ -383,6 +441,9 @@ class Handler(BaseHTTPRequestHandler):
                 route = data.get("route")
                 if route not in (None, "", "main", "search"):
                     raise ValueError("未知的模型列表用途。")
+                if not loopback(base) or probe:
+                    require(data, "catalog", base, "允许发送密钥以读取模型列表吗？" +
+                            ("将同时探测推理和网页工具能力。" if probe else ""))
                 catalog = openai_api.catalog(key, base, probe)
                 return self.json({**catalog, "base_url": base, "route": route or "main"})
             if path == "/api/runs":
@@ -421,6 +482,8 @@ class Handler(BaseHTTPRequestHandler):
             if match and match[2] == "retry":
                 return self.json(self.server.retry(match[1], self.body()))
             self.json({"error": "找不到该接口。"}, 404)
+        except ConsentRequired as error:
+            self.json({"error": str(error), "scope": error.scope, "destination": error.destination}, 403)
         except openai_api.APIError as error:
             status = error.status if error.status in (400, 401, 403, 429) else 502
             self.json({"error": str(error)}, status)
@@ -435,10 +498,11 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--runs-dir", type=Path, default=ROOT / "runs")
     parser.add_argument("--open", action="store_true", help="Open the dashboard in a browser")
     options = parser.parse_args()
     try:
-        server = Workshop(options.port, ROOT / "runs")
+        server = Workshop(options.port, options.runs_dir.resolve())
     except OSError:
         if not options.open:
             raise
@@ -449,7 +513,8 @@ def main():
                 existing = json.load(response)
         except (OSError, ValueError):
             existing = {}
-        if existing.get("service") == "research-agent" and existing.get("version") == SERVICE_VERSION:
+        if (existing.get("service") == "research-agent" and existing.get("version") == SERVICE_VERSION
+                and existing.get("workspace") == workspace_id(options.runs_dir)):
             webbrowser.open(url)
             return
         parser.exit(1, f"端口 {options.port} 已被占用。请关闭占用该端口的旧服务后重启。\n")

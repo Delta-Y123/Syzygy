@@ -1,6 +1,11 @@
 # Local research archives and generated publications
 /runs/
 /output/
+/build/
+/dist/
+/src-tauri/target/
+/src-tauri/gen/
+/projects/
 /.work-in-progress/
 
 # Python environments and caches

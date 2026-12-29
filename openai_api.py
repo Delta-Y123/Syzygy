@@ -1,6 +1,7 @@
 """Client for OpenAI Responses-compatible endpoints (official API or a compatible gateway)."""
 from hashlib import sha256
 import ipaddress
+from network_policy import loopback
 import json
 import os
 import re
@@ -80,13 +81,13 @@ class NoRedirect(HTTPRedirectHandler):
 DIRECT = build_opener(ProxyHandler({}), NoRedirect)
 
 
-def opener_for():
+def opener_for(base=""):
     """Return the opener for outbound API calls.
 
     Direct unless OPENAI_PROXY is set, in which case that proxy is used explicitly.
     """
     proxy = os.environ.get("OPENAI_PROXY", "").strip()
-    if not proxy:
+    if not proxy or loopback(base):
         return DIRECT
     return build_opener(ProxyHandler({"http": proxy, "https": proxy}), NoRedirect)
 
@@ -198,7 +199,7 @@ def request(key, base, endpoint, body=None, timeout=None, progress=None, before_
         try:
             if progress:
                 progress("sending")
-            with opener_for().open(req, timeout=timeout) as response:
+            with opener_for(base).open(req, timeout=timeout) as response:
                 http_status = getattr(response, "status", None)
                 try:
                     if control:

@@ -1,0 +1,20 @@
+[package]
+name = "syzygy"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+tauri-plugin-single-instance = "2"
+serde_json = "1"
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+rfd = "0.15"
+ureq = { version = "2.12", default-features = false, features = ["json"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_Security", "Win32_System_Threading"] }

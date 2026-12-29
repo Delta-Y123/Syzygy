@@ -10,6 +10,7 @@ from time import monotonic, sleep
 from uuid import uuid4
 
 import openai_api
+from network_policy import NetworkPolicy
 import research_records
 import verification
 from request_control import AnySignal, Interrupted, RequestControl, run_controlled, parallel_controlled
@@ -209,6 +210,8 @@ def task_title(task):
 
 
 class Job:
+    network = NetworkPolicy()
+
     def __init__(self, root, task, roles, key, max_rounds, base, search=None,
                  worker_output_tokens=DEFAULT_WORKER_OUTPUT):
         self.id = uuid4().hex
@@ -913,7 +916,7 @@ class Job:
         """Invoke direct search only on the official DeepSeek route."""
         self.check()
         key, base = (self._search["key"], self._search["base"]) if self._search else (self._key, self._base)
-        if not openai_api.is_deepseek(base) or not query:
+        if not self.network.search or base != "https://api.deepseek.com/v1" or not query:
             return None
         def search():
             try:

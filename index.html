@@ -6,7 +6,9 @@
   <meta name="color-scheme" content="light">
   <title>Syzygy · 研究工作台</title>
   <link rel="stylesheet" href="/app.css">
+  <script src="/transport.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/projects.js" defer></script>
 </head>
 <body>
   <aside class="rail" aria-label="工作台导航">
@@ -17,8 +19,10 @@
       <a class="nav-link" href="#configuration"><span aria-hidden="true">◈</span>模型配置</a>
       <a class="nav-link" href="#monitor"><span aria-hidden="true">↳</span>研究进度</a>
       <a class="nav-link" href="#records"><span aria-hidden="true">▧</span>研究记录</a>
+      <button type="button" id="open-projects" class="nav-link"><span aria-hidden="true">◇</span>项目与课题组</button>
     </div>
     <div class="rail-group history">
+      <button type="button" id="import-runs" class="rail-button" hidden>导入旧运行目录</button>
       <div class="history-head">
         <p class="eyebrow">运行历史</p>
         <div class="history-actions">
@@ -64,7 +68,11 @@
             <input id="api-base" class="wide-input" type="text" inputmode="url" placeholder="https://api.openai.com/v1" spellcheck="false" autocomplete="off" aria-describedby="key-description">
             <label for="api-key" class="field-label spaced">API Key</label>
             <div class="key-row"><input id="api-key" type="password" placeholder="sk-…" spellcheck="false" autocomplete="off" aria-describedby="key-description"><button type="button" class="button secondary" id="fetch-models">识别模型</button></div>
-            <label class="probe-row"><input id="probe-models" type="checkbox" checked><span>实测 Responses 与网页检索能力（会发送少量请求）</span></label>
+            <label class="probe-row"><input id="probe-models" type="checkbox"><span>实测 Responses 与网页检索能力（会发送少量请求）</span></label>
+            <label class="probe-row"><input id="online-search" type="checkbox">本次研究允许文献 Agent 联网检索</label>
+            <input class="wide-input" id="search-query" maxlength="500" placeholder="限定检索词（留空使用任务与研究问题）" aria-label="限定检索词">
+            <label class="probe-row"><input id="download-sources" type="checkbox">从 arXiv 下载候选文献正文和元数据</label>
+            <p class="help">默认仅本机处理。远程模型每次启动或恢复前单独确认。请核实本机网关是否会转发材料。</p>
             <p id="key-description" class="help">地址留空即官方 <code>https://api.openai.com/v1</code>，也可填兼容 Responses 接口的网关地址。默认密钥由 Windows 本机账户加密保存。手动输入的替代密钥仅用于当前会话。</p>
             <details id="search-panel" class="search-panel">
               <summary>文献检索使用单独的联网 API</summary>
@@ -156,6 +164,44 @@
       <footer>Syzygy <span>·</span> 数学研究平台</footer>
     </div>
   </main>
+  <dialog id="projects" aria-labelledby="project-heading">
+    <header class="card-head">
+      <h2 id="project-heading">项目与课题组</h2>
+      <button type="button" class="button secondary" id="close-projects">返回工作台</button>
+    </header>
+    <div class="project-tools">
+      <select id="project-picker" aria-label="研究项目"></select>
+      <button class="button primary" id="create-project">新建项目</button>
+      <button class="button secondary" id="import-project">导入离线包</button>
+      <input id="project-file" type="file" accept=".json" hidden>
+    </div>
+    <p id="project-notice" role="status"></p>
+    <div id="project-tabs" class="project-tools"></div>
+    <section id="project-view"></section>
+    <footer>本机设备公钥 <code id="device-key"></code></footer>
+  </dialog>
+  <dialog id="project-form" aria-labelledby="form-title">
+    <form>
+      <h2 id="form-title"></h2>
+      <div id="project-fields"></div>
+      <div class="dialog-actions">
+        <button type="button" class="button secondary" id="form-cancel">取消</button>
+        <button class="button primary" id="form-submit">确认</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="exit-dialog">
+    <form method="dialog">
+      <h2>研究仍在运行</h2>
+      <p>可最小化窗口继续研究，或先保存进度再退出。</p>
+      <div class="dialog-actions">
+        <button class="button secondary" value="cancel" autofocus>取消</button>
+        <button class="button secondary" value="minimize">最小化</button>
+        <button class="button secondary" value="finish">等待调用完成后退出</button>
+        <button class="button primary" value="quick">快速暂停并退出</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="delete-history-dialog" aria-labelledby="delete-history-title">
     <h2 id="delete-history-title">删除运行记录？</h2>
     <p id="delete-history-summary"></p>
@@ -166,7 +212,4 @@
   </dialog>
 </body>
 </html>
-
-
-
 
