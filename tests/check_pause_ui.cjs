@@ -226,7 +226,8 @@ async function main() {
     const paused = await evaluate("({help:document.getElementById('pause-help').textContent, enabled:!document.getElementById('resume-run').disabled, rounds:document.getElementById('actor-list').textContent,calls:testCalls.slice()})");
     if (!paused.enabled || paused.calls.join() !== 'pause' || !paused.rounds.includes('第 2 轮')) throw Error(JSON.stringify(paused));
     await cdp('Page.reload');
-    await until("document.getElementById('run-status')?.dataset.status==='paused' && !document.getElementById('resume-run').hidden");
+    // Page.reload may return while the old paused document is still visible.
+    await until("window.testCalls?.length===0 && document.readyState==='complete' && document.getElementById('run-status')?.dataset.status==='paused' && !document.getElementById('resume-run').hidden");
     async function screenshotIfRequested(name) {
       if (process.env.CI) return null;
       const file = path.join(os.tmpdir(), name);
