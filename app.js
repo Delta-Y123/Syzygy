@@ -1223,18 +1223,22 @@ $("select-history-all").addEventListener("change", (event) => {
   renderHistory();
 });
 
-$("delete-history").addEventListener("click", () => {
+$("delete-history").addEventListener("click", async () => {
   if (!selectedHistory.size) return;
-  $("delete-history-summary").textContent =
-    "将永久删除 " + selectedHistory.size + " 条运行及其本地记录、文献笔记与论文文件。";
-  $("delete-history-dialog").showModal();
   const selection = [...selectedHistory];
-  request("/api/projects", {action: "references"}).then(({references}) => {
-    const count = selection.filter(id => references?.[id]).length;
-    if (count && $("delete-history-dialog").open) {
-      $("delete-history-summary").textContent += " 其中 " + count + " 条被项目引用，删除后将无法追溯原稿。";
-    }
-  }).catch(() => {});
+  let references;
+  try {
+    ({references} = await request("/api/projects", {action: "references"}));
+  } catch (error) {
+    historyMessage("无法核对项目引用，请稍后重试。 " + error.message);
+    return;
+  }
+  if (selection.length !== selectedHistory.size || !selection.every(id => selectedHistory.has(id))) return;
+  const count = selection.filter(id => references[id]).length;
+  $("delete-history-summary").textContent =
+    "将永久删除 " + selection.length + " 条运行及其本地记录、文献笔记与论文文件。" +
+    (count ? " 其中 " + count + " 条被项目引用，删除后将无法追溯原稿。" : "");
+  $("delete-history-dialog").showModal();
 });
 
 $("cancel-history-delete").addEventListener("click", () => $("delete-history-dialog").close());

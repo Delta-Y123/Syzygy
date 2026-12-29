@@ -96,16 +96,16 @@ class Projects:
 
     def dispatch(self, request):
         with self.lock, closing(database(self.directory)) as db, db:
-            try:
-                key = device_key(self.directory)
-            except ImportError:
-                raise ValueError("项目功能需要安装 cryptography，请查阅安装说明。") from None
             action = request["action"]
             if action == "references":
                 references = {}
                 for project, run in db.execute("SELECT project,run FROM links"):
                     references.setdefault(run, []).append(project)
                 return {"references": references}
+            try:
+                key = device_key(self.directory)
+            except ImportError:
+                raise ValueError("项目功能需要安装 cryptography，请查阅安装说明。") from None
             if action == "list":
                 rows = db.execute("SELECT project, payload FROM events ORDER BY rowid")
                 catalog = {}
