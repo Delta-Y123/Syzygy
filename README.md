@@ -29,6 +29,16 @@ python -B app.py --open
 
 Windows 也可以双击 `Start Research Agent.cmd`。浏览器工作台地址为 `http://127.0.0.1:8765/`。服务进程须在使用期间保持运行。
 
+### 独立桌面端窗口（Windows EXE）
+
+工作台支持以独立桌面窗口运行（基于 `pywebview` / Edge WebView2），支持关闭窗口时最小化至系统托盘并在后台持续运行研究任务：
+
+```powershell
+pip install pywebview pyinstaller
+python -B desktop.py          # 直接以桌面窗口启动
+python -B build_exe.py        # 打包独立单文件 Syzygy.exe
+```
+
 端口被占用时可指定另一个本机端口。
 
 ```powershell
@@ -37,9 +47,9 @@ python -B app.py --port 8766 --open
 
 ## 创建一次研究
 
-### 1. 导入任务书
+### 1. 导入与编辑任务书
 
-在工作台中点击「导入文件」，选择 `.md` 或 `.txt`，也可直接粘贴内容。「载入示例任务」可载入内置示例，「查看格式范例」可查看任务书结构。
+任务书编辑区支持类似 VS Code 的 Markdown 分栏/源码/预览编辑，内置离线 KaTeX 数学公式渲染、宽屏/缩小视图切换与标准任务书模板骨架。点击「导入文件」可选择 `.md` 或 `.txt`，也可直接粘贴内容。「载入示例任务」可载入内置示例，「查看格式范例」可查看任务书结构。
 
 任务书应写清定义、假设、允许使用的结果、待证目标和停止条件。需要覆盖任意局部光滑对象、全部参数或退化分支时，应把这些量词明确写入任务。阶段成果和完整目标最好分别定义。
 
@@ -47,21 +57,28 @@ python -B app.py --port 8766 --open
 
 ### 2. 配置 API 与模型
 
-填写自己的 API 地址和 API Key，点击「识别模型」。服务使用 `/models` 获取候选，通过 `/responses` 执行调用。地址可填写到 `/v1`，也可按兼容网关的实际前缀填写。非本机服务要求 HTTPS。
+也可点击本面板右上角的「连接至 ChatGPT」，在 OpenAI 官方页面登录并授权 Syzygy 使用 ChatGPT 套餐。连接成功后，仍在原面板点击「识别模型」，选择各 Agent 的模型及推理强度。再次点击「ChatGPT 已连接」可切回原 API 配置。
 
-配置表中的模型框同时支持输入搜索和下拉选择。分别配置主Agent、文献Agent、研究 Worker、独立核验Agent和论文Agent。
+ChatGPT 登录凭据在本机单独保存，Windows 使用当前账户加密；研究记录只保存连接标识。程序会自动刷新凭据，暂停、单角色暂停、重试和重启后续跑沿用现有流程，并恢复该运行原先绑定的连接。额度或授权出错时使用现有错误重试入口，不会自动改用其他付费线路。可在 [ChatGPT 用量设置](https://chatgpt.com/settings/usage)管理套餐使用及撤销授权。
+
+此方式需要账号具有套餐使用权限，推理仍在云端。官方预览接口不接受 `max_output_tokens`，因此 ChatGPT 连接不发送面板中的输出上限参数，实际输出长度受服务端限制；普通 API 连接保留原行为。具体要求见 [OpenAI 接入文档](https://developers.openai.com/siwc/token-sharing-open-source)。
+
+填写自己的 API 地址和 API Key，点击「识别模型」。面板默认留空并支持浏览器式的本地加密凭据保险箱（Windows DPAPI），可保存常用通道密钥并一键自动填入。服务使用 `/models` 获取候选，通过 `/responses` 执行调用。地址可填写到 `/v1`，也可按兼容网关的实际前缀填写。非本机服务要求 HTTPS。
+
+配置表中的模型框同时支持输入搜索和下拉选择。分别配置主Agent、统筹Agent（可选）、文献Agent、研究 Worker、独立核验Agent和论文Agent。
 
 | 配置项 | 承担的工作 |
 | --- | --- |
-| 主Agent | 路线规划、每次提交的核验规划、全局记忆整理和论文大纲 |
+| 主Agent | 路线规划、纯数学核验 DAG 规划、全局记忆整理、双语课题元信息与论文大纲 |
+| 统筹Agent（可选） | 4 级异常自动分级处置（退避重试/格式修复/单路线熔断隔离）、核验预算与装箱编译、用户提示智能排期与硬截止、展示文案编排、快速暂停摘要及论文修订停滞诊断 |
 | 文献Agent | 文献候选整理、公开正文阅读、来源定位和适用条件归纳 |
 | 研究 Worker | 独立推进各条路线，提交阶段论证、完整证明或反例 |
 | 独立核验Agent | 分项证据检查、依赖衔接、整体审查及论文独立审阅 |
 | 论文Agent | 正文写作、定向修订及配合本地排版生成论文 |
 
-推理强度有模型默认、`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。可用取值由提供方决定，选择 `max` 也须由网关及模型支持。界面的能力探测会产生少量 API 请求，可取消勾选以仅获取候选列表。
+推理强度有模型默认、`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。GPT 另显示「Ultra」，对应 `ultra`；GPT 的轻量推理沿用现有「低（low）」，其余同名档位按原值发送。ChatGPT 连接会根据账号返回的模型能力禁用不支持的档位；明确选定的 GPT 档位不会因接口拒绝而悄悄降为默认。普通 API 可用取值仍由提供方决定，选择 `max` 也须由网关及模型支持。界面的能力探测会产生少量 API 请求，可取消勾选以仅获取候选列表。
 
-如果主 API 不提供联网工具，展开「文献检索使用单独的联网 API」，填写另一个有检索能力的接口及对应密钥。检索和网页读取使用这条线路，已下载材料的阅读整理仍使用配置表中的文献模型。密钥必须与其 API 地址匹配。
+如果主 API 不提供联网工具，或希望在主通道异常时保留统筹降级能力，展开「备用 API 通道」，填写备用接口、对应密钥及模型。该通道同时用于主通道无联网能力时的文献检索回退，以及主通道断联时的统筹Agent备用线路。密钥必须与其 API 地址匹配。
 
 ### 3. 启动并观察进度
 
@@ -71,7 +88,8 @@ python -B app.py --port 8766 --open
 
 - 每条路线轮次上限为 `0` 时持续研究，直到完整目标验收或用户停止。可设置 `1–1000` 作为上限。
 - Worker 首次输出预算默认 `96,000` tokens，界面可设 `4,096–128,000`。预算是单次输出截断上限，实际能力受网关及模型约束。
-- 「已核验事实」查看验收结论和依赖，「全局记忆」查看主Agent归纳，「公开文献」查看来源与阅读范围，「LaTeX / PDF」查看论文产物。
+- 「已核验事实」查看验收结论、KaTeX 公式渲染和依赖图，「全局记忆」查看主Agent归纳，「公开文献」查看来源与阅读范围，「LaTeX / PDF」查看论文产物。
+- 工作台右上角「设置」支持中英文双语切换（含任务书启动期双语标题/简介/关键词生成）、字体方案、字号、对比度、动效减弱、侧栏折叠与桌面端系统托盘行为。状态信号灯使用四色编码：运行中（绿）、已暂停（黄）、报错（红）、已核验（蓝）；事件时间线按「全部 / 正式提交 / 核验与审查 / 异常」四类独立计数。
 
 ## 暂停、恢复与路线控制
 
@@ -190,16 +208,26 @@ Worker 可用 `request_records` 按 ID 取件。`F-…` 提供事实记录，`:a
 
 ```text
 app.py                   本机 HTTP 服务与运行入口
-index.html / app.css     Syzygy 工作台界面
-app.js                   模型选择、进度展示与交互
+desktop.py               独立桌面窗口（WebView2）与 Windows 系统托盘
+build_exe.py             PyInstaller 单文件 Syzygy.exe 打包脚本
+paths.py                 打包态与源码态路径解析
+index.html / app.css     Syzygy Editorial 风格工作台界面
+app.js                   模型选择、进度展示、四分类时间线与交互
+i18n.js                  完整中英文界面与进度文案本地化
+markdown_preview.js      Markdown + 离线 KaTeX 公式预览与异常控制字符容错
+coordinator.py           统筹Agent（4 级异常处置、预算编译、提示调度、双语编排、备用通道切换）
+api_vault.py             Windows DPAPI 加密本地 API 密钥保险箱
+chatgpt_auth.py          ChatGPT OAuth 登录与凭据刷新
 engine.py                主调度、Worker、事实与恢复
 verification.py          核验计划、依赖、分项及整体审查
 literature.py            公开文献搜索、读取与引用整理
 paper.py                 论文写作、审阅、修订和编译
-openai_api.py            Responses 兼容调用与能力探测
+openai_api.py            Responses 兼容调用、异常控制字符拦截与能力探测
 request_control.py       调用控制与中断
 pause_checkpoint.py      快速暂停与可见文字摘要
 local_credentials.py     Windows 本机加密默认连接的读取
+assets/                  桌面应用图标与品牌资源
+vendor/katex/            离线 KaTeX 样式、脚本与数学字体
 examples/                数学任务书示例
 summary/                 架构流程图与运行实例
 research_records.py      归档 ID、证明段定位、工作量与送审分流
@@ -212,6 +240,10 @@ API Key 在界面中输入。手动输入的密钥仅用于当前服务会话，
 ### 网络设置
 
 API 客户端和公开正文抓取默认直连。需要代理时显式设置 `OPENAI_PROXY`，例如 `http://127.0.0.1:7890`。校园网服务可能要求对应的网络出口。
+
+ChatGPT 登录、凭据刷新与套餐推理请求默认沿用系统代理，使其与浏览器的网络路径一致；设置 `OPENAI_PROXY` 时优先使用该配置。这项行为只适用于 ChatGPT 连接，普通 API 及校园网网关仍保留默认直连。
+
+OpenRouter 地址填写 `https://openrouter.ai/api/v1`，模型使用完整 ID，例如 `openai/gpt-4.1-mini`。OpenRouter 请求默认沿用系统代理，显式设置 `OPENAI_PROXY` 时优先使用该代理；校园网及其他普通 API 仍默认直连。模型列表可访问不代表各模型均可推理，实际调用仍受余额、模型能力及提供商地区政策约束。
 
 `OPENAI_TIMEOUT` 可设置普通请求的 I/O 等待秒数，范围为 `10–3600`，默认 300。它控制连接读写等待，服务界面的心跳会继续展示已知状态。
 

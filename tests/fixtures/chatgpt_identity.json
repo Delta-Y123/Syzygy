@@ -1,0 +1,10 @@
+{
+  "jwk": {
+    "kid": "syzygy-test",
+    "n": "zZ7AXTq4EEsXH3ilaVx6uLYKc27vtKHRnCawRU7hwrOMe1oJd_Ba48WV83uchMjQZpKDaXAghOzUigCbn8Z2kTHQzW6kwStafvt0xAZuDuroet3Su6nr0aPJ5h5wrF87syOvJBWmUuhzKwzsOgaP_t72Nk5M34pNeLLsAAZNpgiRw30ioyfpdSJmOO_W_p3G7caEvjtZlnHbmlRltin6Sc5lhdsLfKsdiQh11kv1_O1tIDeoN-0XAr5I_6MoAk2USE0nlQowFeVBwDsRvkDsNtsoz3mEjaxAqTuZsTjIbB4rr6poPHT856W-ktUetVPYqRFqRkrbwXvvT-rdZR4Q9Q",
+    "alg": "RS256",
+    "e": "AQAB",
+    "kty": "RSA"
+  },
+  "token": "eyJhbGciOiJSUzI1NiIsImtpZCI6InN5enlneS10ZXN0In0.eyJpc3MiOiJodHRwczovL2F1dGgub3BlbmFpLmNvbSIsImF1ZCI6Im9haWFwcF90ZXN0Iiwic3ViIjoidGVzdC1zdWJqZWN0IiwiZXhwIjo0MTAyNDQ0ODAwLCJub25jZSI6InRlc3Qtbm9uY2UiLCJlbWFpbCI6InRlc3RAZXhhbXBsZS5pbnZhbGlkIn0.eab9Abby5H_g2bk9JKcG5o6Q2_QCCRmlBhdRLwCGGdzWKHpT9Afam964-QmOhSZdyjzMtplRFkxdoCaLT5wqsiEXePKejfv1rIyccz_bv91KgVXi7GAYSaqhxHq8skFq-wJnOOgHL5OFAedmStjq7_XYUxTMmfljSUdFM01JiXjh-ODRU8Pv1Y0VCNdIUKHNsVlQYFb8pd8KJxOCUPffiAxVpRXEJQ6uc8UprsOuIdDQgEv7E15wf8Nh4Jq8DgK6V1LXgAoQfWxW_Z3zovZMrsO1kKEF9EG7J1YHEXioK0iOJ5E56CIX9O7HLy9V4dF6eeHU9ZgVrSPmknFQwr5h0g"
+}

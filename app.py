@@ -12,30 +12,127 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.request import ProxyHandler, build_opener
 import webbrowser
 
-from engine import (DEFAULT_WORKER_OUTPUT, EFFORTS, Job, MAX_WORKER_OUTPUT, MIN_WORKER_OUTPUT,
-                    PAUSE_SUMMARY_SECONDS, ROLES, TERMINAL, add_guidance, atomic_json,
+from engine import (ALL_ROLES, DEFAULT_WORKER_OUTPUT, EFFORTS, Job, MAX_WORKER_OUTPUT, MIN_WORKER_OUTPUT,
+                    OPTIONAL_ROLES, PAUSE_SUMMARY_SECONDS, ROLES, TERMINAL, add_guidance, atomic_json,
                     guidance_available, now, read_json)
+import coordinator as coordinator_mod
 import openai_api
 import local_credentials
+import chatgpt_auth
+import api_vault
+import paths
 
 
-ROOT = Path(__file__).resolve().parent
-SERVICE_VERSION = "2026.12.12.research-records.1"
+ROOT = paths.bundle_root()
+SERVICE_VERSION = "2026.11.29.research-records.1"
 MAX_BODY = 2 * 1024 * 1024
 STATIC = {
     "/": ("index.html", "text/html"),
     "/index.html": ("index.html", "text/html"),
     "/app.css": ("app.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/markdown_preview.js": ("markdown_preview.js", "text/javascript"),
+    "/i18n.js": ("i18n.js", "text/javascript"),
 }
+BINARY_STATIC = {
+    "/favicon.ico": ("assets/syzygy.ico", "image/x-icon"),
+    "/assets/syzygy.ico": ("assets/syzygy.ico", "image/x-icon"),
+    "/assets/logo.png": ("assets/logo.png", "image/png"),
+    "/vendor/katex/katex.min.js": ("vendor/katex/katex.min.js", "text/javascript; charset=utf-8"),
+    "/vendor/katex/katex.min.css": ("vendor/katex/katex.min.css", "text/css; charset=utf-8"),
+}
+KATEX_FONT_URL = re.compile(r"/vendor/katex/fonts/([A-Za-z0-9_.-]+\.woff2)")
 ARTIFACTS = {"paper.tex": "application/x-tex", "paper.pdf": "application/pdf"}
 RUN_URL = re.compile(r"/api/runs/([0-9a-f]{32})(?:/(stop|pause|resume|retry|actor-pause|guidance|files/[^/]+))?")
 
 
+def _reconstruct_verification_graphs(events):
+    """Build latest per-worker verification DAG graphs from archived events when missing."""
+    graphs = {}
+    unit_statuses = {}
+    for event in events or []:
+        actor = event.get("actor") or ""
+        plan_match = re.fullmatch(r"main-review-(worker-\d+)", actor)
+        if plan_match and isinstance(event.get("review_plan"), dict):
+            worker = plan_match.group(1)
+            units = event["review_plan"].get("units")
+            if isinstance(units, dict) and units:
+                parsed = {}
+                for uid, u in units.items():
+                    if not isinstance(u, dict):
+                        continue
+                    unit_id = str(u.get("id") or uid)
+                    parsed[unit_id] = {
+                        "id": unit_id,
+                        "title": str(u.get("title") or unit_id),
+                        "status": "pending",
+                        "depends_on": list(u.get("depends_on") or []),
+                        "mode": str(u.get("mode") or "check"),
+                    }
+                if parsed:
+                    graphs[worker] = {"units": parsed}
+                    unit_statuses[worker] = {}
+            continue
+        part_match = re.fullmatch(r"verifier-(worker-\d+)-part-(.+)", actor)
+        if part_match and part_match.group(1) in graphs:
+            worker, part_id = part_match.group(1), part_match.group(2)
+            units = graphs[worker]["units"]
+            if part_id in units:
+                verdict = (event.get("unit_review") or {}).get("verdict")
+                st = event.get("status")
+                msg = str(event.get("message") or "")
+                if verdict == "accept" or (st == "done" and "通过" in msg):
+                    units[part_id]["status"] = "pass"
+                elif verdict == "repair" or "退回" in msg or "修订" in msg:
+                    units[part_id]["status"] = "repair"
+                elif verdict == "undetermined":
+                    units[part_id]["status"] = "undetermined"
+                elif st == "running":
+                    units[part_id]["status"] = "running"
+                elif st == "done" and units[part_id]["status"] == "pending":
+                    units[part_id]["status"] = "pass"
+    return graphs
+
+
+def _run_metadata(run_dir):
+    """Read non-secret task text and saved settings summary for display."""
+    meta = {}
+    task_file = run_dir / "TASK.md"
+    if task_file.is_file():
+        try:
+            meta["task_text"] = task_file.read_text(encoding="utf-8")
+        except OSError:
+            pass
+    settings_file = run_dir / "settings.json"
+    if settings_file.is_file():
+        try:
+            saved = read_json(settings_file)
+            if isinstance(saved, dict):
+                search = saved.get("search")
+                safe_search = None
+                if isinstance(search, dict):
+                    safe_search = {k: search[k] for k in ("base", "base_url", "model", "effort") if k in search}
+                meta["saved_settings"] = {
+                    "roles": saved.get("roles") if isinstance(saved.get("roles"), dict) else {},
+                    "base_url": saved.get("base_url") or "",
+                    "max_rounds": saved.get("max_rounds", 0),
+                    "worker_output_tokens": saved.get("worker_output_tokens", DEFAULT_WORKER_OUTPUT),
+                    "search": safe_search,
+                    "chatgpt_connected": bool(saved.get("chatgpt_connection")),
+                }
+        except (OSError, ValueError):
+            pass
+    return meta
+
+
 def validate_key(value, base):
+    if chatgpt_auth.is_connection(value):
+        return chatgpt_auth.validate_connection(value, base)
     if not isinstance(value, str):
         raise ValueError("请输入 API Key。")
     value = value.strip()
+    if api_vault.is_token(value):
+        value = api_vault.resolve(value, base)
     if value == local_credentials.SAVED_TOKEN:
         value = local_credentials.load().get(base, "")
         if not value:
@@ -46,17 +143,17 @@ def validate_key(value, base):
 
 
 def search_route(value):
-    """Optional separate endpoint for the literature role's web searches."""
+    """Optional Backup API Channel (for literature web search when primary lacks web, and Coordinator failover)."""
     if value in (None, "", False) or (isinstance(value, dict) and not any(value.values())):
         return None
     if not isinstance(value, dict):
-        raise ValueError("请检查检索 API 配置。")
+        raise ValueError("请检查备用 API 通道配置。")
     model = value.get("model")
     if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,200}", model):
-        raise ValueError("请为检索 API 选择模型。")
+        raise ValueError("请为备用 API 通道选择模型。")
     effort = value.get("effort", "")
     if not isinstance(effort, str) or effort not in EFFORTS:
-        raise ValueError("请检查检索 API 的推理模式。")
+        raise ValueError("请检查备用 API 通道的推理模式。")
     base = openai_api.normalize_base(value.get("base_url"))
     return {"base": base,
             "key": validate_key(value.get("api_key"), base),
@@ -66,15 +163,15 @@ def search_route(value):
 def config(body):
     base = openai_api.normalize_base(body.get("base_url"))
     key = validate_key(body.get("api_key"), base)
-    search = search_route(body.get("search"))
+    search = search_route(body.get("backup") if body.get("backup") is not None else body.get("search"))
     task = body.get("task")
     if not isinstance(task, str) or not task.strip():
         raise ValueError("请导入或填写任务书。")
     if len(task.encode("utf-8")) > 180_000:
         raise ValueError("任务书上限为 180 KB。")
     roles = body.get("roles")
-    if not isinstance(roles, dict) or set(roles) != set(ROLES):
-        raise ValueError("请为全部角色配置模型。")
+    if not isinstance(roles, dict) or not set(ROLES) <= set(roles) or not set(roles) <= set(ALL_ROLES):
+        raise ValueError("请为全部核心角色配置模型。")
     settings = {}
     for role in ROLES:
         setting = roles[role]
@@ -83,6 +180,18 @@ def config(body):
         model = setting.get("model")
         effort = setting.get("effort", "")
         if (not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,200}", model)
+                or not isinstance(effort, str) or effort not in EFFORTS):
+            raise ValueError(f"请检查 {role} 的模型和推理模式。")
+        settings[role] = {"model": model, "effort": effort}
+    for role in OPTIONAL_ROLES:
+        setting = roles.get(role)
+        if not setting or (isinstance(setting, dict) and not str(setting.get("model") or "").strip()):
+            continue
+        if not isinstance(setting, dict):
+            raise ValueError(f"请检查 {role} 的模型配置。")
+        model = str(setting.get("model") or "").strip()
+        effort = setting.get("effort", "")
+        if (not re.fullmatch(r"[A-Za-z0-9_.:/-]{1,200}", model)
                 or not isinstance(effort, str) or effort not in EFFORTS):
             raise ValueError(f"请检查 {role} 的模型和推理模式。")
         settings[role] = {"model": model, "effort": effort}
@@ -119,26 +228,64 @@ class Workshop(ThreadingHTTPServer):
             state["resumable"] = state["status"] in (TERMINAL - {"completed"}) and job.finished.is_set()
             state["pause_supported"] = True
             state["settling"] = state["status"] in TERMINAL and not job.finished.is_set()
+            if after == 0:
+                state.update(_run_metadata(job.path))
             return state
         path = self.runs_dir / run_id / "state.json"
         if not path.is_file():
             raise FileNotFoundError()
         state = read_json(path)
+        all_events = state.get("events") or []
+        if not state.get("verification_graphs"):
+            reconstructed = _reconstruct_verification_graphs(all_events)
+            if reconstructed:
+                state["verification_graphs"] = reconstructed
         if state["status"] not in TERMINAL:
             state["status"] = "paused"
             state["error"] = "上一次本地服务已中断。可从最近保存的步骤继续，未完成的调用需要重新执行。"
             state["actors"] = {actor: {**entry, "status": "done", "message": "上一次运行已中断。"}
                                if entry["status"] in ("running", "waiting") else entry
                                for actor, entry in state["actors"].items()}
-        state["events"] = [event for event in state["events"] if event["seq"] > after]
+        state["events"] = [event for event in all_events if event["seq"] > after]
+        state["event_total_count"] = len(all_events)
         state["resumable"] = state["status"] != "completed"
         state["pause_supported"] = True
         state["pause_modes"] = ["quick", "finish"]
         state["pause_summary_seconds"] = PAUSE_SUMMARY_SECONDS
         preview = Job.__new__(Job)
         preview.path, preview.state = path.parent, state
+        preview.lock = Lock()
+        preview.roles = {}
+        preview._search = None
+        task_path = path.parent / "TASK.md"
+        preview.task = task_path.read_text(encoding="utf-8") if task_path.is_file() else ""
+        settings_path = path.parent / "settings.json"
+        if settings_path.is_file():
+            try:
+                saved_cfg = read_json(settings_path)
+                if isinstance(saved_cfg, dict) and isinstance(saved_cfg.get("roles"), dict):
+                    preview.roles = saved_cfg["roles"]
+                if isinstance(saved_cfg, dict) and isinstance(saved_cfg.get("search"), dict):
+                    preview._search = saved_cfg["search"]
+            except (OSError, ValueError):
+                pass
         checkpoint = path.parent / "resume.json"
         preview.recovery = read_json(checkpoint) if checkpoint.is_file() else preview.recover_legacy()
+        preview.coordinator = coordinator_mod.Coordinator(preview)
+        baseline_disp = preview.coordinator.fallback_display()
+        if not state.get("display"):
+            state["display"] = baseline_disp
+        else:
+            # Ensure legacy displays always carry fresh zh/en sub-objects and stage headlines
+            disp = state["display"]
+            if not isinstance(disp.get("zh"), dict):
+                disp["zh"] = baseline_disp["zh"]
+            if not isinstance(disp.get("en"), dict):
+                disp["en"] = baseline_disp["en"]
+            disp["zh"]["stage_headline"] = baseline_disp["zh"]["stage_headline"]
+            disp["en"]["stage_headline"] = baseline_disp["en"]["stage_headline"]
+            disp["stage_headline"] = baseline_disp["stage_headline"]
+        state["coordinator"] = preview.coordinator.public_state()
         state["retry_supported"] = True
         state["retry_actions"] = preview.retry_catalog()
         state["user_guidance"] = preview.recovery.get("user_guidance", [])
@@ -146,13 +293,24 @@ class Workshop(ThreadingHTTPServer):
         for action in state["retry_actions"].values():
             action["available"] = state["status"] != "completed"
             action["pending"] = False
+        if after == 0:
+            state.update(_run_metadata(path.parent))
         return state
 
     def add_user_guidance(self, run_id, body):
+        delivery_mode = body.get("delivery_mode", "auto")
+        max_wait_rounds = body.get("max_wait_rounds")
+        target_scope = body.get("target_scope", "auto")
         with self.jobs_lock:
             job = self.jobs.get(run_id)
-            if job is not None:
-                return job.add_user_guidance(body.get("type"), body.get("content"))
+        if job is not None:
+            return job.add_user_guidance(
+                body.get("type"), body.get("content"),
+                delivery_mode=delivery_mode,
+                max_wait_rounds=max_wait_rounds,
+                target_scope=target_scope,
+            )
+        with self.jobs_lock:
             path = self.runs_dir.resolve() / run_id
             if path.resolve() != path or path.is_symlink():
                 raise ValueError("无效的运行路径。")
@@ -166,7 +324,17 @@ class Workshop(ThreadingHTTPServer):
                 recovery = preview.recover_legacy()
             if not guidance_available(state, recovery):
                 raise ValueError("当前运行没有可接收提示的后续研究轮次。")
-            item = add_guidance(recovery, body.get("type"), body.get("content"))
+            item = add_guidance(
+                recovery, body.get("type"), body.get("content"),
+                delivery_mode=delivery_mode,
+                max_wait_rounds=max_wait_rounds,
+                target_scope=target_scope,
+            )
+            # Deterministically compute base/deadline schedule on paused runs
+            preview = Job.__new__(Job)
+            preview.path, preview.state, preview.recovery = path, state, recovery
+            preview.lock, preview.roles, preview._search, preview.task = Lock(), {}, None, ""
+            coordinator_mod.Coordinator(preview).schedule_guidance(item)
             recovery["saved_at"] = now()
             atomic_json(recovery_file, recovery)
             return item
@@ -184,12 +352,22 @@ class Workshop(ThreadingHTTPServer):
                     if job is not None:
                         with job.lock:
                             summary = {key: job.state[key] for key in fields}
+                            disp = job.state.get("display") or {}
+                            plan_i18n = (job.state.get("plan") or {}).get("display_i18n") or {}
+                            title_en = (disp.get("en") or {}).get("title") or (plan_i18n.get("en") or {}).get("title")
+                            if title_en:
+                                summary["title_en"] = title_en
                             finished = job.finished.is_set()
                     else:
                         state = read_json(path / "state.json")
                         if not isinstance(state, dict) or any(not isinstance(state.get(key), str) for key in fields):
                             continue
                         summary = {key: state[key] for key in fields}
+                        disp = state.get("display") or {}
+                        plan_i18n = (state.get("plan") or {}).get("display_i18n") or {}
+                        title_en = (disp.get("en") or {}).get("title") or (plan_i18n.get("en") or {}).get("title")
+                        if title_en:
+                            summary["title_en"] = title_en
                         if summary["status"] not in TERMINAL:
                             summary["status"] = "paused"
                         finished = True
@@ -232,7 +410,8 @@ class Workshop(ThreadingHTTPServer):
         with self.jobs_lock:
             if any(not job.finished.is_set() for job in self.jobs.values()):
                 raise ValueError("已有研究正在运行。请先停止当前运行，或等待完成。")
-            job = Job(self.runs_dir, *config(body))
+            primary_web = body.get("primary_web_capable") if isinstance(body.get("primary_web_capable"), bool) else None
+            job = Job(self.runs_dir, *config(body), primary_web_capable=primary_web)
             self.jobs[job.id] = job
         Thread(target=job.run, name=f"run-{job.id[:8]}", daemon=True).start()
         return job.id
@@ -253,22 +432,30 @@ class Workshop(ThreadingHTTPServer):
             task = (path / "TASK.md").read_text(encoding="utf-8")
             if body.get("use_current_settings") is True:
                 _, roles, key, rounds, base, search, output = config({**body, "task": task})
+                primary_web = body.get("primary_web_capable") if isinstance(body.get("primary_web_capable"), bool) else None
                 saved = {"roles": roles, "max_rounds": rounds, "base_url": base,
                          "worker_output_tokens": output,
+                         **({"primary_web_capable": primary_web} if primary_web is not None else {}),
                          "search": {k: v for k, v in (search or {}).items() if k != "key"} or None}
             else:
                 base = saved["base_url"]
                 supplied_base = openai_api.normalize_base(body.get("base_url"))
-                token = body.get("api_key") if supplied_base == base and body.get("api_key") else local_credentials.SAVED_TOKEN
+                token = saved.get("chatgpt_connection") or (
+                    body.get("api_key") if supplied_base == base and body.get("api_key") else local_credentials.SAVED_TOKEN)
                 key = validate_key(token, base)
                 search = saved.get("search")
                 if search:
-                    supplied = body.get("search") or {}
+                    supplied = body.get("backup") or body.get("search") or {}
                     search_base = search.get("base", search.get("base_url"))
-                    token = (supplied.get("api_key") if supplied.get("base_url")
+                    token = search.get("chatgpt_connection") or (supplied.get("api_key") if supplied.get("base_url")
                              and openai_api.normalize_base(supplied["base_url"]) == search_base
                              and supplied.get("api_key") else local_credentials.SAVED_TOKEN)
                     search = {**search, "base": search_base, "key": validate_key(token, search_base)}
+            if chatgpt_auth.is_connection(key):
+                saved["chatgpt_connection"] = key
+            if search and chatgpt_auth.is_connection(search.get("key")):
+                search["chatgpt_connection"] = search["key"]
+                saved["search"] = {k: v for k, v in search.items() if k != "key"}
             job = Job.restore(path, saved, key, search, retry_actor=retry_actor, retry_token=retry_token)
             self.jobs[run_id] = job
         Thread(target=job.run, name=f"run-{job.id[:8]}", daemon=True).start()
@@ -310,9 +497,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+                         "default-src 'self'; font-src 'self' data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
         if filename:
-            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            disposition = "inline" if parse_qs(urlsplit(self.path).query).get("inline") == ["1"] else "attachment"
+            self.send_header("Content-Disposition", f'{disposition}; filename="{filename}"')
         self.end_headers()
         self.wfile.write(data)
 
@@ -340,6 +528,20 @@ class Handler(BaseHTTPRequestHandler):
             if path in STATIC:
                 file, media_type = STATIC[path]
                 return self.send_content(200, (ROOT / file).read_bytes(), media_type + "; charset=utf-8")
+            if path in BINARY_STATIC:
+                file, media_type = BINARY_STATIC[path]
+                asset = ROOT / file
+                if asset.is_file():
+                    return self.send_content(200, asset.read_bytes(), media_type)
+                return self.json({"error": "找不到该资源。"}, 404)
+            font_match = KATEX_FONT_URL.fullmatch(path)
+            if font_match:
+                font_file = ROOT / "vendor" / "katex" / "fonts" / font_match.group(1)
+                if font_file.is_file():
+                    return self.send_content(200, font_file.read_bytes(), "font/woff2")
+                return self.json({"error": "找不到字体文件。"}, 404)
+            if path == "/api/credentials":
+                return self.json({"credentials": api_vault.list_entries()})
             if path == "/api/templates":
                 return self.json({
                     "task": (ROOT / "examples" / "kerr_tidal_carter_agent_task.md").read_text(encoding="utf-8-sig"),
@@ -347,6 +549,8 @@ class Handler(BaseHTTPRequestHandler):
                 })
             if path == "/api/default-connections":
                 return self.json(local_credentials.public_defaults())
+            if path == "/api/chatgpt/status":
+                return self.json(chatgpt_auth.status())
             if path == "/api/health":
                 return self.json({"service": "research-agent", "version": SERVICE_VERSION})
             if path == "/api/runs":
@@ -363,6 +567,8 @@ class Handler(BaseHTTPRequestHandler):
                         file = self.server.runs_dir / run_id / filename
                         return self.send_content(200, file.read_bytes(), ARTIFACTS[filename], filename)
             self.json({"error": "找不到该页面。"}, 404)
+        except chatgpt_auth.AuthError as error:
+            self.json({"error": str(error)}, error.status)
         except FileNotFoundError:
             self.json({"error": "找不到该文件或运行记录。"}, 404)
         except (ValueError, OverflowError):
@@ -375,13 +581,33 @@ class Handler(BaseHTTPRequestHandler):
             if not self.allowed():
                 return self.json({"error": "请通过本机应用地址打开。"}, 403)
             path = urlsplit(self.path).path
+            if path == "/api/chatgpt/connect":
+                self.body()
+                return self.json(chatgpt_auth.begin())
+            if path == "/api/chatgpt/use-api":
+                self.body()
+                chatgpt_auth.use_api()
+                return self.json({"ok": True})
+            if path == "/api/credentials":
+                data = self.body()
+                entry = api_vault.save_entry(
+                    data.get("scope", "main"),
+                    data.get("base_url", ""),
+                    data.get("api_key", ""),
+                    data.get("label", ""),
+                )
+                return self.json({"credential": entry, "credentials": api_vault.list_entries()}, 201)
+            if path == "/api/credentials/delete":
+                data = self.body()
+                deleted = api_vault.delete_entry(data.get("id", ""))
+                return self.json({"deleted": deleted, "credentials": api_vault.list_entries()})
             if path == "/api/models":
                 data = self.body()
                 base = openai_api.normalize_base(data.get("base_url"))
                 key = validate_key(data.get("api_key"), base)
                 probe = data.get("probe") is True
                 route = data.get("route")
-                if route not in (None, "", "main", "search"):
+                if route not in (None, "", "main", "search", "backup"):
                     raise ValueError("未知的模型列表用途。")
                 catalog = openai_api.catalog(key, base, probe)
                 return self.json({**catalog, "base_url": base, "route": route or "main"})
@@ -421,7 +647,7 @@ class Handler(BaseHTTPRequestHandler):
             if match and match[2] == "retry":
                 return self.json(self.server.retry(match[1], self.body()))
             self.json({"error": "找不到该接口。"}, 404)
-        except openai_api.APIError as error:
+        except (openai_api.APIError, chatgpt_auth.AuthError) as error:
             status = error.status if error.status in (400, 401, 403, 429) else 502
             self.json({"error": str(error)}, status)
         except (ValueError, OverflowError) as error:
@@ -438,7 +664,7 @@ def main():
     parser.add_argument("--open", action="store_true", help="Open the dashboard in a browser")
     options = parser.parse_args()
     try:
-        server = Workshop(options.port, ROOT / "runs")
+        server = Workshop(options.port, paths.runs_root())
     except OSError:
         if not options.open:
             raise

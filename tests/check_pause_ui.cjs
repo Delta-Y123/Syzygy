@@ -6,6 +6,7 @@ const {spawn} = require('child_process');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function main() {
+  const chatgptMode = process.argv.includes('--chatgpt');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'research-agent-browser-'));
   const chrome = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
   const browser = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run',
@@ -96,7 +97,10 @@ async function main() {
       await closing;
       await until(`document.getElementById('run-status').dataset.status===${JSON.stringify(status)}`);
     }
-    const fixture = () => {
+    const fixture = (chatgptMode = false) => {
+      const chatgptReference = '@syzygy-chatgpt:' + 'a'.repeat(32);
+      let chatgptConnected = chatgptMode && localStorage.getItem('chatgpt-test-selected') === 'true';
+      if (chatgptMode) window.open = () => ({opener: null, location: {href: 'about:blank'}, closed: false, close() { this.closed = true; }});
       const id = 'a'.repeat(32);
       let status = localStorage.getItem('pause-ui-status') || 'running';
       let faulted = false;
@@ -111,6 +115,18 @@ async function main() {
         const route = new URL(url, location.href).pathname;
         let result;
         if (route === '/api/default-connections') result = {};
+        else if (route === '/api/chatgpt/status') result = {connected: chatgptConnected,
+          reference: chatgptConnected ? chatgptReference : null, email: 'test@example.invalid',
+          base_url: 'https://api.openai.com/v1', pending: false, login_status: chatgptConnected ? 'completed' : 'idle'};
+        else if (route === '/api/chatgpt/connect') {
+          chatgptConnected = true;
+          localStorage.setItem('chatgpt-test-selected', 'true');
+          result = {url: 'https://auth.openai.com/api/accounts/authorize?test=1'};
+        } else if (route === '/api/chatgpt/use-api') {
+          chatgptConnected = false;
+          localStorage.setItem('chatgpt-test-selected', 'false');
+          result = {ok: true};
+        }
         else if (route === '/api/models') result = {models: Array.from({length: 150}, (_, i) => ({id: 'model-' + String(i).padStart(3, '0'), kind: 'text', capabilities: {responses: true, web: true}}))};
         else if (route === '/api/runs') result = {history_management: true, runs: [{id,
           title: '暂停与恢复界面测试', status, created: '2026-11-18T05:00:00+00:00',
@@ -181,18 +197,25 @@ async function main() {
     };
     await cdp('Page.enable');
     await cdp('Page.bringToFront');
-    await cdp('Page.addScriptToEvaluateOnNewDocument', {source: '(' + fixture.toString() + ')()'});
+    await cdp('Page.addScriptToEvaluateOnNewDocument', {source: '(' + fixture.toString() + ')(' + chatgptMode + ')'});
     await cdp('Emulation.setDeviceMetricsOverride', {width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false});
     await cdp('Page.navigate', {url: process.argv[2] || 'http://127.0.0.1:8765/'});
     await until("document.getElementById('pause-run') && !document.getElementById('pause-run').hidden");
-    if (!await evaluate("document.querySelectorAll('.role-row').length===5")) throw Error('Review planning must not add a model role');
+    if (!await evaluate("document.querySelectorAll('.role-row').length===6")) throw Error('Expected 6 role rows (5 core + optional Coordinator)');
     if (!await evaluate("document.querySelectorAll('.main-review-line').length===2 && [...document.querySelectorAll('.actor header strong')].filter(title=>title.textContent==='主Agent').length===1 && ![...document.querySelectorAll('.actor header strong')].some(title=>title.textContent.includes('核验规划'))")) {
       throw Error('Both planning tasks must be displayed inside the existing main Agent card');
     }
-    if (!await evaluate("document.querySelectorAll('.model-picker input[role=combobox]').length===6 && !document.querySelector('.model-picker select')")) {
-      throw Error('All six model pickers need a single editable control');
+    if (!await evaluate("document.querySelectorAll('.model-picker input[role=combobox]').length===7 && !document.querySelector('.model-picker select')")) {
+      throw Error('All seven model pickers need a single editable control');
     }
-    await evaluate("document.getElementById('api-key').value='fake-key-12345';document.getElementById('probe-models').checked=false;document.getElementById('fetch-models').click()");
+    if (chatgptMode) {
+      await evaluate("document.getElementById('connect-chatgpt').click()");
+      await until("document.getElementById('connect-chatgpt').getAttribute('aria-pressed')==='true' && !document.getElementById('connect-chatgpt').disabled");
+      if (!await evaluate("document.getElementById('api-key').value==='@syzygy-chatgpt:'+'a'.repeat(32) && document.getElementById('api-base').value==='https://api.openai.com/v1'")) {
+        throw Error('ChatGPT connection did not select the existing API panel');
+      }
+    } else await evaluate("document.getElementById('api-key').value='fake-key-12345'");
+    await evaluate("document.getElementById('probe-models').checked=false;document.getElementById('fetch-models').click()");
     await until("!document.getElementById('model-main').disabled");
     for (const role of ['main','literature','worker','verifier','paper']) {
       await checkModelPicker('model-' + role, 150);
@@ -200,6 +223,16 @@ async function main() {
         throw Error('Missing max effort for ' + role);
       }
     }
+    // Coordinator must default to empty (user selects explicitly) and have 151 options (disabled + 150 models)
+    if (!await evaluate("document.getElementById('model-coordinator').value===''")) {
+      throw Error('Coordinator model must default to blank for user choice');
+    }
+    await checkModelPicker('model-coordinator', 151, true);
+    // Verify bottom picker dropdown stays visible inside viewport (auto-flip / fixed positioning)
+    await evaluate("const p=document.getElementById('model-paper');p.scrollIntoView({block:'end'});p.focus();p.click();");
+    const menuVisible = await evaluate("(() => { const m = document.getElementById('model-paper-options'); const r = m.getBoundingClientRect(); return !m.hidden && r.height >= 100 && r.top >= 0 && r.bottom <= window.innerHeight + 1; })()");
+    if (!menuVisible) throw Error('Bottom model picker dropdown was clipped outside viewport');
+    await evaluate("document.getElementById('model-paper').blur()");
     await evaluate("document.getElementById('search-panel').open=true;document.getElementById('search-base').value='https://search.example.com/v1';document.getElementById('search-key').value='fake-key-12345';document.getElementById('fetch-search-models').click()");
     await until("!document.getElementById('search-model').disabled");
     await checkModelPicker('search-model', 151, true);
@@ -212,7 +245,7 @@ async function main() {
     if (!await evaluate("document.querySelector('.dependency-map').textContent.includes('A（通过） → B') && document.querySelector('.dependency-map').textContent.includes('父目标衔接审查')")) throw Error('Dependency links missing');
     await until("document.getElementById('event-list').textContent.includes('查看主Agent核验计划') && document.getElementById('event-list').textContent.includes('查看分项核验依据')");
     await evaluate("[...document.querySelectorAll('.event-detail')].forEach(details=>details.open=true)");
-    if (!await evaluate("document.getElementById('event-list').textContent.includes('关键恒等式与定义域已复核') && document.getElementById('event-list').textContent.includes('整体审查 · 正向证明')")) {
+    if (!await evaluate("document.getElementById('event-list').textContent.includes('关键恒等式与定义域已复核') && document.getElementById('event-list').textContent.includes('Verifier 1 正向证明') && document.getElementById('event-list').textContent.includes('独立检查完整原文与逻辑衔接')")) {
       throw Error('Review plan, evidence and whole-review stage must remain visible');
     }
     if (!await evaluate("!document.getElementById('pause-options').hidden && document.getElementById('pause-mode').value==='quick'")) {
@@ -228,6 +261,10 @@ async function main() {
     await cdp('Page.reload');
     await until("document.getElementById('run-status').dataset.status==='paused' && !document.getElementById('resume-run').hidden");
     await cdp('Page.bringToFront');
+    if (chatgptMode) {
+      await until("document.getElementById('connect-chatgpt').getAttribute('aria-pressed')==='true'");
+      if (!await evaluate("document.getElementById('api-key').value==='@syzygy-chatgpt:'+'a'.repeat(32)")) throw Error('ChatGPT connection not restored after reload');
+    }
     const screenshot = path.join(os.tmpdir(), 'research-agent-pause-ui.png');
     const shot = await cdp('Page.captureScreenshot', {captureBeyondViewport: true});
     fs.writeFileSync(screenshot, Buffer.from(shot.data, 'base64'));
@@ -279,7 +316,7 @@ async function main() {
     await evaluate("document.getElementById('new-run').click()");
     await until("document.getElementById('run-status').dataset.status==='idle'");
     await cancelTabClose('idle');
-    console.log(JSON.stringify({pause: true, reload: true, resume: true, agentRetry: true, independentRounds: true,
+    console.log(JSON.stringify({chatgpt: chatgptMode, pause: true, reload: true, resume: true, agentRetry: true, independentRounds: true,
       groupedMainPlanning: true, independentPlanRetries: true, actorPause: true, guidance: true, closeConfirmation: true, screenshot, planningScreenshot}));
   } finally {
     if (socket) socket.close();

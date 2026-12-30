@@ -2,6 +2,11 @@
 /runs/
 /output/
 /.work-in-progress/
+/_build/
+/_dist/
+*.spec
+Syzygy.exe
+syzygy-error.log
 
 # Python environments and caches
 __pycache__/

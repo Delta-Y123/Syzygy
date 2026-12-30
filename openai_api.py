@@ -10,6 +10,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+import chatgpt_auth
+
 DEFAULT_BASE = "https://api.openai.com/v1"
 PROBE_LIMIT = 32
 PROBE_WORKERS = 6
@@ -80,13 +82,16 @@ class NoRedirect(HTTPRedirectHandler):
 DIRECT = build_opener(ProxyHandler({}), NoRedirect)
 
 
-def opener_for():
+def opener_for(base=None):
     """Return the opener for outbound API calls.
 
-    Direct unless OPENAI_PROXY is set, in which case that proxy is used explicitly.
+    OpenRouter inherits the system proxy; other providers default to direct.
+    OPENAI_PROXY explicitly overrides either default.
     """
     proxy = os.environ.get("OPENAI_PROXY", "").strip()
     if not proxy:
+        if base and urlsplit(base).hostname == "openrouter.ai":
+            return build_opener(ProxyHandler(), NoRedirect)
         return DIRECT
     return build_opener(ProxyHandler({"http": proxy, "https": proxy}), NoRedirect)
 
@@ -129,6 +134,8 @@ def normalize_base(value):
     path = parts.path.rstrip("/")
     if path.endswith("/responses"):
         path = path[: -len("/responses")].rstrip("/")
+    if parts.hostname == "openrouter.ai" and path in ("", "/v1", "/api"):
+        path = "/api/v1"
     return f"{parts.scheme}://{parts.netloc}{path or '/v1'}"
 
 
@@ -173,6 +180,35 @@ def _stream_response(response, progress, on_event=None, control=None):
 
 def request(key, base, endpoint, body=None, timeout=None, progress=None, before_request=None,
             on_event=None, control=None, on_usage=None):
+    plan = chatgpt_auth.is_connection(key)
+    if plan:
+        try:
+            chatgpt_auth.validate_connection(key, base)
+        except chatgpt_auth.AuthError as error:
+            raise APIError(str(error), error.status) from None
+        if endpoint == "responses" and body is not None:
+            body = dict(body)
+            for field in ("background", "conversation", "max_output_tokens", "max_tool_calls", "metadata",
+                          "moderation", "multi_agent", "prompt", "prompt_cache_retention", "safety_identifier",
+                          "temperature", "top_logprobs", "top_p", "truncation", "user", "previous_response_id"):
+                body.pop(field, None)
+            if isinstance(body.get("input"), str):
+                body["input"] = [{"role": "user", "content": body["input"]}]
+            if (body.get("text", {}).get("format", {}).get("type") == "json_object"
+                    and isinstance(body.get("input"), list)):
+                # This route validates the input messages themselves for JSON mode;
+                # a JSON instruction in the separate instructions field is insufficient.
+                body["input"] = [{"role": "developer", "content": "Return a valid JSON object."}, *body["input"]]
+            body.update(store=False, stream=True)
+            progress = progress or (lambda phase: None)
+    if (urlsplit(base).hostname == "openrouter.ai" and endpoint == "responses" and body
+            and body.get("text", {}).get("format", {}).get("type") == "json_object"):
+        # OpenRouter validates JSON mode against input messages, not instructions.
+        body = dict(body)
+        if isinstance(body.get("input"), str):
+            body["input"] = "JSON request:\n" + body["input"]
+        elif isinstance(body.get("input"), list):
+            body["input"] = [{"role": "developer", "content": "Return a valid JSON object."}, *body["input"]]
     url = base + "/" + endpoint
     timeout = _timeout(300) if timeout is None else timeout
     data = None if body is None else json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
@@ -181,16 +217,27 @@ def request(key, base, endpoint, body=None, timeout=None, progress=None, before_
         # Same input and tool policy can be compared across effort and output-cap settings.
         prompt = {k: body[k] for k in ("instructions", "input", "tools", "tool_choice", "text") if k in body}
         input_id = sha256(json.dumps(prompt, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+    rejected = None
+    refreshed = False
     for attempt in range(RETRIES + 1):
         if control:
             control.check()
         if before_request:
             before_request()
+        bearer = key
+        if plan:
+            try:
+                bearer = chatgpt_auth.access_token(key, rejected=rejected, control=control)
+                rejected = None
+            except chatgpt_auth.AuthError as error:
+                raise APIError(str(error), error.status) from None
+        if control:
+            control.check()
         started = False
         req = Request(
             url,
             data=data,
-            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+            headers={"Authorization": "Bearer " + bearer, "Content-Type": "application/json"},
         )
         result = None
         started_at = monotonic()
@@ -198,18 +245,31 @@ def request(key, base, endpoint, body=None, timeout=None, progress=None, before_
         try:
             if progress:
                 progress("sending")
-            with opener_for().open(req, timeout=timeout) as response:
+            transport = chatgpt_auth.opener() if plan else opener_for(base)
+            with transport.open(req, timeout=timeout) as response:
                 http_status = getattr(response, "status", None)
                 try:
                     if control:
                         control.bind(response)
+                    # Some ChatGPT responses omit Content-Type while still sending
+                    # valid SSE. The plan request contract itself requires a stream.
+                    streaming = response.headers.get_content_type() == "text/event-stream" or (plan and endpoint == "responses")
                     if progress:
-                        progress("connected" if response.headers.get_content_type() == "text/event-stream" else "buffered")
-                    if progress and response.headers.get_content_type() == "text/event-stream":
+                        progress("connected" if streaming else "buffered")
+                    if progress and streaming:
                         started = True
                         result = _stream_response(response, progress, on_event, control)
+                        if plan and isinstance(result.get("error"), dict):
+                            problem = result["error"]
+                            code = problem.get("code", "unknown_error")
+                            status = 429 if code == "subscription_sharing_usage_limit_exceeded" else 502
+                            message = str(problem.get("message", "请检查套餐用量或连接状态。"))
+                            raise APIError("ChatGPT 请求失败：" + str(code) + " · "
+                                           + message.replace(bearer, "[已隐藏]"), status)
                         result_status = result.get("status") or "completed"
                         return result
+                    if plan and endpoint == "responses":
+                        raise APIError("ChatGPT 未返回要求的流式响应，请重试。")
                     result = json.load(response)
                     if control:
                         control.check()
@@ -235,20 +295,25 @@ def request(key, base, endpoint, body=None, timeout=None, progress=None, before_
                 error_body = parsed.get("error")
                 if isinstance(error_body, dict):
                     detail = str(error_body.get("message") or "")
+                    if plan and error_body.get("code"):
+                        detail = str(error_body["code"]) + " · " + detail
                 elif isinstance(error_body, str):
                     detail = error_body
                 if not detail and isinstance(parsed.get("message"), str):
                     detail = parsed["message"]
             if not detail:
                 detail = re.sub(r"<[^>]*>", " ", raw).strip()
-            detail = detail.replace(key, "[已隐藏]")
+            detail = detail.replace(bearer, "[已隐藏]").replace(key, "[已隐藏]")
             detail = re.sub(r"\bsk-[\w-]+", "[已隐藏]", detail)
+            if plan and error.code == 401 and not refreshed:
+                refreshed, rejected = True, bearer
+                continue
             # Retry the transient server-side failures gateways emit under load.
-            if error.code in (429, 500, 502, 503, 504) and attempt < RETRIES:
+            if error.code in (429, 500, 502, 503, 504) and attempt < RETRIES and not (plan and error.code == 429):
                 sleep(2 + 3 * attempt)
                 continue
             suffix = ""
-            if error.code == 403 and BYPASS_HINT.search(detail) and not os.environ.get("OPENAI_PROXY", "").strip():
+            if not plan and error.code == 403 and BYPASS_HINT.search(detail) and not os.environ.get("OPENAI_PROXY", "").strip():
                 suffix = " 该地址拒绝了本机当前的出口网络；如已开启系统代理，请关闭后重试，或设置环境变量 OPENAI_PROXY 指定代理。"
             raise APIError(f"{_label(url)} HTTP {error.code} · {detail[:500]}{suffix}", error.code) from None
         except (URLError, TimeoutError, OSError) as error:
@@ -339,7 +404,7 @@ def _kind(model_id):
 
 
 def _responses(model_id):
-    value = model_id.lower()
+    value = model_id.rsplit("/", 1)[-1].lower()
     if "search-api" in value or "search-preview" in value:
         return False
     if re.match(r"^(gpt-3\.5|gpt-4-(?!o)|gpt-4$|text-|davinci|babbage)", value):
@@ -350,7 +415,7 @@ def _responses(model_id):
 
 
 def _web(model_id):
-    value = model_id.lower()
+    value = model_id.rsplit("/", 1)[-1].lower()
     if "search-api" in value or "search-preview" in value:
         return False
     if re.match(r"^(gpt-6|gpt-5|gpt-4\.1|gpt-4o|o3)", value):
@@ -359,7 +424,7 @@ def _web(model_id):
 
 
 def _reasoning(model_id):
-    value = model_id.lower()
+    value = model_id.rsplit("/", 1)[-1].lower()
     if re.match(r"^(gpt-6|gpt-5|o[1-9])", value):
         return True
     if re.match(r"^(gpt-4o|gpt-4\.1|gpt-4|gpt-3\.5|text-)", value):
@@ -420,12 +485,19 @@ def models(key, base):
             entry = {"id": entry}
         if not isinstance(entry, dict):
             continue
-        model_id = entry.get("id")
+        plan = chatgpt_auth.is_connection(key)
+        if plan and entry.get("visibility") != "list":
+            continue
+        model_id = entry.get("slug") if plan else entry.get("id")
         if not isinstance(model_id, str) or not model_id.strip() or model_id in seen:
             continue
         seen.add(model_id)
-        result.append(describe({**entry, "id": model_id.strip()}))
-    return sorted(result, key=lambda item: item["id"])
+        result.append({**describe({**entry, "id": model_id.strip()}),
+                       **({"display_name": entry.get("display_name") or model_id,
+                           **({"reasoning_efforts": [level["effort"] for level in entry["supported_reasoning_levels"]
+                               if isinstance(level, dict) and isinstance(level.get("effort"), str)]}
+                              if isinstance(entry.get("supported_reasoning_levels"), list) else {})} if plan else {})})
+    return result if chatgpt_auth.is_connection(key) else sorted(result, key=lambda item: item["id"])
 
 
 def assign(entries):
@@ -600,7 +672,8 @@ def _drop_unsupported(body, message):
         return False
     for field in FALLBACK_FIELDS:
         if field in body and re.search(rf"\b{re.escape(field)}\b", message, re.I):
-            if field == "reasoning" and body[field].get("effort") == "max":
+            if field == "reasoning" and (body[field].get("effort") in {"max", "ultra"}
+                                          or str(body.get("model", "")).rsplit("/", 1)[-1].lower().startswith("gpt-")):
                 continue
             body.pop(field)
             return True
@@ -641,6 +714,19 @@ def _web_source(sources, raw_url, evidence, title=""):
         item["evidence"].append(evidence)
     if title:
         item["title"] = title
+
+
+CORRUPT_OUTPUT_RE = re.compile(r"\x1b\[\?\]|\ufffd|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _has_corrupt_placeholder(value):
+    if isinstance(value, str):
+        return bool(CORRUPT_OUTPUT_RE.search(value))
+    if isinstance(value, list):
+        return any(_has_corrupt_placeholder(item) for item in value)
+    if isinstance(value, dict):
+        return any(_has_corrupt_placeholder(k) or _has_corrupt_placeholder(v) for k, v in value.items())
+    return False
 
 
 def parse_response(response, web):
@@ -692,6 +778,8 @@ def parse_response(response, web):
         raise ModelOutputError("模型未返回有效的 JSON 对象。") from None
     if not isinstance(parsed, dict):
         raise ModelOutputError("模型未返回有效的 JSON 对象。")
+    if _has_corrupt_placeholder(parsed):
+        raise ModelOutputError("模型输出包含损坏的占位符或不可显示控制字符（如 \\u001b[?] 或乱码字符），请全部使用标准 UTF-8 与 LaTeX 公式重新完整输出。")
     parsed.pop("_web_sources", None)
     parsed.pop("_web_searched", None)
     parsed.pop("_web_failed", None)
@@ -744,6 +832,8 @@ def respond(key, base, settings, instructions, payload, web=False, limit=10000, 
     }
     effort = settings.get("effort")
     if effort:
+        if effort == "ultra" and not model.rsplit("/", 1)[-1].lower().startswith("gpt-"):
+            raise APIError("Ultra 档位仅适用于 GPT 模型。", 400)
         if deepseek:
             effort = {"minimal": "low", "medium": "high", "xhigh": "high"}.get(effort, effort)
         body["reasoning"] = {"effort": effort}
@@ -782,11 +872,11 @@ def respond(key, base, settings, instructions, payload, web=False, limit=10000, 
             if timeout is not None:
                 options["timeout"] = timeout
             if budget_event:
-                budget_event("request", limit)
+                budget_event("plan_request" if chatgpt_auth.is_connection(key) else "request", limit)
             response = request(key, base, "responses", body, **options)
             reply = parse_response(response, web)
             reply["_api_usage"] = response.get("usage")
-            reply["_api_output_limit"] = limit
+            reply["_api_output_limit"] = None if chatgpt_auth.is_connection(key) else limit
             if web is True and not search_nudged and not reply.get("_web_searched"):
                 search_nudged = True
                 body["instructions"] += "\n请先调用检索工具核对论文来源，再输出 JSON。"

@@ -14,9 +14,10 @@ import time
 import unicodedata
 
 from openai_api import Incomplete, ModelOutputError
+import paths
 
 
-PAPER_TEMPLATE = Path(__file__).with_name("templates") / "论文格式范例.tex"
+PAPER_TEMPLATE = paths.bundle_root() / "templates" / "论文格式范例.tex"
 STATEMENT_KINDS = {"theorem": "定理", "proposition": "命题", "lemma": "引理", "corollary": "推论"}
 ENVIRONMENTS = (*STATEMENT_KINDS, "definition", "example", "remark", "exercise", "proof")
 BLOCK_TYPES = ("paragraph", "equation", "subsection", "table", *ENVIRONMENTS)
@@ -901,7 +902,9 @@ def write_draft(job, context, descriptors, actor, limit, sources):
                 targets = {issue["block_id"]: originals[issue["block_id"]] for issue in batch}
                 request = {**context, "issues": batch, "objects": targets, "repair_round": attempt}
                 if repeated:
-                    request["strategy"] = "重新组织问题对象，逐条对照所列问题；保留此对象的数学结论、证据及引文。"
+                    coord_hint = (job.coordinator.diagnose_paper_stall("draft-format", batch, attempt)
+                                  if getattr(job, "has_coordinator", lambda: False)() else None)
+                    request["strategy"] = coord_hint or "重新组织问题对象，逐条对照所列问题；保留此对象的数学结论、证据及引文。"
                     key, block = next(iter(targets.items()))
                     if (isinstance(block, dict) and block.get("type") == "paragraph" and
                             all("引用" in problem or "引文" in problem for problem in issues[key])):
@@ -1140,7 +1143,9 @@ def write_paper(job, task, literature, facts, outcome):
 
         revision_input = {**paper_input, "issues": issues, "revision_round": attempt}
         if current & previous_issues:
-            revision_input["strategy"] = "部分问题在上一轮仍未解决。采用不同的写法或证明组织，逐项回应，保留其余对象。"
+            coord_hint = (job.coordinator.diagnose_paper_stall("paper-revision", issues, attempt)
+                          if getattr(job, "has_coordinator", lambda: False)() else None)
+            revision_input["strategy"] = coord_hint or "部分问题在上一轮仍未解决。采用不同的写法或证明组织，逐项回应，保留其余对象。"
         replacements, sections = ask_checked(job, "paper", REVISE,
                                              revision_input,
                                              "paper-revision", 12000, validate_repair)
